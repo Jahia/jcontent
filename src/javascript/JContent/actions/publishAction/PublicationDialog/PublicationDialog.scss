@@ -1,0 +1,37 @@
+.paper.paper {
+    width: 1200px;
+    max-width: calc(100% - 64px);
+    height: calc(100% - 96px);
+}
+
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-medium);
+    min-height: 0;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-nano);
+    max-width: 420px;
+}
+
+.nameInput {
+    width: 100%;
+}
+
+.counter {
+    align-self: flex-end;
+
+    color: var(--color-gray_dark20);
+}
+
+.actions {
+    padding: var(--spacing-small) var(--spacing-large) var(--spacing-medium) var(--spacing-large);
+}
+
+.summary {
+    margin-right: auto;
+}

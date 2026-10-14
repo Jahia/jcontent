@@ -1,0 +1,1 @@
+export {PublicationTable} from './PublicationTable';

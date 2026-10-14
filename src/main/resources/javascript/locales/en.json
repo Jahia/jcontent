@@ -6,6 +6,25 @@
       "of": "of"
     },
     "contentManager": {
+      "publication": {
+        "title": "Publication",
+        "name": "Publication name",
+        "publish": "Publish",
+        "reference": "(reference)",
+        "nothingToPublish": "Nothing to publish",
+        "loadError": "The publication details could not be loaded",
+        "error": "The publication could not be started",
+        "summary": "{{pages}} with {{contents}}",
+        "summaryPages": "{{count}} page",
+        "summaryPages_plural": "{{count}} pages",
+        "summaryContents": "{{count}} content item",
+        "summaryContents_plural": "{{count}} content items",
+        "columns": {
+          "lastPublication": "Last publication",
+          "lastModified": "Last modified on",
+          "modifiedBy": "Modified by"
+        }
+      },
       "preview": {
         "hide": "Hide Preview",
         "tabs": {

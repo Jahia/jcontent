@@ -1,0 +1,13 @@
+.tableWrapper {
+    overflow: auto;
+
+    min-height: 0;
+
+    border-top: 1px solid var(--color-gray_light40);
+}
+
+.referenceMarker {
+    margin-left: var(--spacing-nano);
+
+    color: var(--color-gray_dark);
+}

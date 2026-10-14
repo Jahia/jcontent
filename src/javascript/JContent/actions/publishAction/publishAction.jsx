@@ -1,13 +1,15 @@
-import React, {useEffect} from 'react';
+import React, {useContext, useEffect} from 'react';
 import {useNodeChecks} from '@jahia/data-helper';
 import PropTypes from 'prop-types';
-import {ellipsizeText, getLanguageLabel, isMarkedForDeletion, uppercaseFirst} from '../JContent.utils';
+import {ellipsizeText, getLanguageLabel, isMarkedForDeletion, uppercaseFirst} from '../../JContent.utils';
 import * as _ from 'lodash';
 import {useSelector} from 'react-redux';
 import {useTranslation} from 'react-i18next';
-import {setRefetcher, unsetRefetcher} from '../JContent.refetches';
+import {setRefetcher, unsetRefetcher} from '../../JContent.refetches';
 import {CloudCheck} from '@jahia/moonstone';
-import {isDefinitelyHidden} from './utils/nodeVisibilityUtils';
+import {isDefinitelyHidden} from '../utils/nodeVisibilityUtils';
+import {ComponentRendererContext} from '@jahia/ui-extender';
+import {PublicationDialog} from './PublicationDialog';
 
 function checkAction(res, node, publishType, isPublishingAllLanguages) {
     let enabled = true;
@@ -119,6 +121,7 @@ function getLabels({res, languageToUse, paths, t, props, publishType, isPublishi
 export const PublishActionComponent = props => {
     const {id, path, paths, node: prefetchedNode, language, publishType, isPublishingAllLanguages, enabled, isVisible, render: Render, loading: Loading} = props;
     const languageToUse = useSelector(state => language ? language : state.language);
+    const componentRenderer = useContext(ComponentRendererContext);
     const {t} = useTranslation('jcontent');
 
     const skip = !paths && (
@@ -176,11 +179,29 @@ export const PublishActionComponent = props => {
             isVisible={actionVisible}
             enabled={actionEnabled}
             onClick={() => {
-                if (path) {
-                    window.authoringApi.openPublicationWorkflow([res.node.uuid], publishType === 'publishAll', isPublishingAllLanguages, publishType === 'unpublish');
-                } else if (paths) {
-                    window.authoringApi.openPublicationWorkflow(res.nodes.map(n => n.uuid), publishType === 'publishAll', isPublishingAllLanguages, publishType === 'unpublish');
+                const uuids = path ? [res.node.uuid] : (res.nodes || []).map(n => n.uuid);
+                if (uuids.length === 0) {
+                    return;
                 }
+
+                // Unpublish and publish-in-all-languages still go through the GWT engine;
+                // the React dialog covers publish / publishAll in the current language.
+                if (publishType === 'unpublish' || isPublishingAllLanguages) {
+                    window.authoringApi.openPublicationWorkflow(uuids, publishType === 'publishAll', isPublishingAllLanguages, publishType === 'unpublish');
+                    return;
+                }
+
+                componentRenderer.render('publicationDialog', PublicationDialog, {
+                    isOpen: true,
+                    uuids: uuids,
+                    isPublishingSubTree: publishType === 'publishAll',
+                    onClose: () => {
+                        componentRenderer.setProperties('publicationDialog', {isOpen: false});
+                    },
+                    onExited: () => {
+                        componentRenderer.destroy('publicationDialog');
+                    }
+                });
             }}
         />
     );

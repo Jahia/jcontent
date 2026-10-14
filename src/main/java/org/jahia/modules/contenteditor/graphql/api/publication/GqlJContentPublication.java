@@ -1,0 +1,105 @@
+/*
+ * ==========================================================================================
+ * =                   JAHIA'S ENTERPRISE DISTRIBUTION                                      =
+ * ==========================================================================================
+ *
+ *                                  http://www.jahia.com
+ *
+ * JAHIA'S ENTERPRISE DISTRIBUTIONS LICENSING - IMPORTANT INFORMATION
+ * ==========================================================================================
+ *
+ *     Copyright (C) 2002-2023 Jahia Solutions Group. All rights reserved.
+ *
+ *     This file is part of a Jahia's Enterprise Distribution.
+ *
+ *     Jahia's Enterprise Distributions must be used in accordance with the terms
+ *     contained in the Jahia Solutions Group Terms &amp; Conditions as well as
+ *     the Jahia Sustainable Enterprise License (JSEL).
+ *
+ *     For questions regarding licensing, support, production usage...
+ *     please contact our team at sales@jahia.com or go to http://www.jahia.com/license.
+ *
+ * ==========================================================================================
+ */
+package org.jahia.modules.contenteditor.graphql.api.publication;
+
+import graphql.annotations.annotationTypes.GraphQLDescription;
+import graphql.annotations.annotationTypes.GraphQLField;
+import graphql.annotations.annotationTypes.GraphQLName;
+import graphql.annotations.annotationTypes.GraphQLNonNull;
+import org.jahia.modules.graphql.provider.dxm.DataFetchingException;
+import org.jahia.modules.graphql.provider.dxm.osgi.annotations.GraphQLOsgiService;
+import org.jahia.services.content.ComplexPublicationService;
+import org.jahia.services.content.JCRSessionFactory;
+import org.jahia.services.content.JCRSessionWrapper;
+
+import javax.inject.Inject;
+import javax.jcr.RepositoryException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * Read side of the publication review.
+ *
+ * This is a presentation of what the publication service already computes, not a second
+ * implementation of it. The one call below is the same one the Content Editor's own
+ * publication path makes, with the same arguments; everything about what is publishable,
+ * which references come along and how items group stays in the service.
+ */
+@GraphQLName("JContentPublication")
+@GraphQLDescription("What a publication would cover, as the publication service computes it")
+public class GqlJContentPublication {
+
+    private ComplexPublicationService publicationService;
+    private JCRSessionFactory jcrSessionFactory;
+
+    @Inject
+    @GraphQLOsgiService
+    public void setPublicationService(ComplexPublicationService publicationService) {
+        this.publicationService = publicationService;
+    }
+
+    @Inject
+    @GraphQLOsgiService
+    public void setJcrSessionFactory(JCRSessionFactory jcrSessionFactory) {
+        this.jcrSessionFactory = jcrSessionFactory;
+    }
+
+    @GraphQLField
+    @GraphQLName("infos")
+    @GraphQLNonNull
+    @GraphQLDescription("The items a publication of the given roots would cover, already filtered and ordered by the publication service. The list is flat: group it with workflowGroup or publicationRootNodeIdentifier")
+    public List<GqlJContentPublicationItem> getInfos(
+        @GraphQLName("uuids") @GraphQLNonNull @GraphQLDescription("UUIDs of the nodes the user acted on") Collection<String> uuids,
+        @GraphQLName("languages") @GraphQLDescription("Languages to publish; defaults to the session language") Collection<String> languages,
+        @GraphQLName("allSubTree") @GraphQLDescription("Whether to descend into sub-nodes that publish independently, as 'publish all under' does. Defaults to false") Boolean allSubTree
+    ) {
+        try {
+            JCRSessionWrapper session = jcrSessionFactory.getCurrentUserSession();
+
+            Collection<String> languagesToUse = (languages == null || languages.isEmpty()) ?
+                Collections.singletonList(session.getLocale().toString()) :
+                languages;
+
+            Collection<ComplexPublicationService.FullPublicationInfo> infos = publicationService.getFullPublicationInfos(
+                uuids,
+                languagesToUse,
+                allSubTree != null && allSubTree,
+                session
+            );
+
+            if (infos == null) {
+                return new ArrayList<>();
+            }
+
+            return infos.stream()
+                .map(info -> new GqlJContentPublicationItem(info, session))
+                .collect(Collectors.toList());
+        } catch (RepositoryException e) {
+            throw new DataFetchingException(e);
+        }
+    }
+}

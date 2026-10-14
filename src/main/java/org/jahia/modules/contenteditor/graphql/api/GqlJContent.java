@@ -31,6 +31,7 @@ import org.jahia.ajax.gwt.helper.DiffHelper;
 import org.jahia.data.viewhelper.principal.PrincipalViewHelper;
 import org.jahia.api.Constants;
 import org.jahia.modules.contenteditor.graphql.api.channels.GqlChannel;
+import org.jahia.modules.contenteditor.graphql.api.publication.GqlJContentPublication;
 import org.jahia.modules.contenteditor.graphql.api.tags.GqlTagManagerQuery;
 import org.jahia.modules.contenteditor.graphql.api.types.GqlPrincipal;
 import org.jahia.modules.graphql.provider.dxm.predicate.FieldEvaluator;
@@ -64,6 +65,13 @@ public class GqlJContent {
     private static final Logger logger = LoggerFactory.getLogger(GqlJContent.class);
     private static final String JCONTENT_ACCESS = "jContentAccess";
 
+
+    @GraphQLField
+    @GraphQLName("publication")
+    @GraphQLDescription("What a publication would cover, for a publication review")
+    public GqlJContentPublication getPublication() {
+        return new GqlJContentPublication();
+    }
 
     @GraphQLField
     @GraphQLName("diffHtml")

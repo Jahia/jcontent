@@ -105,4 +105,112 @@ public class PublicationService {
         return true;
     }
 
+    /**
+     * The key a publication review row is identified by, shared with the GraphQL layer.
+     *
+     * Both sides must compute it the same way: the client sends back the ids it kept ticked and
+     * the server intersects them against its own freshly computed set, so a drift between the two
+     * would silently publish nothing. Core keys its own result by language and node identifier,
+     * and clears that identifier on items carried by a translation node, hence the fallback.
+     *
+     * @param info one item of a publication review
+     * @return a key unique within one review
+     */
+    public static String itemId(ComplexPublicationService.FullPublicationInfo info) {
+        String identifier = info.getNodeIdentifier();
+        if (identifier == null) {
+            identifier = "no-identifier:" + info.getNodePath();
+        }
+
+        return info.getLanguage() + "/" + identifier;
+    }
+
+    /**
+     * Publishes the subset of a publication review the user kept selected.
+     *
+     * This reuses the publication service and the background job exactly as {@link #publish} does:
+     * the same infos call, the same DELETED and bypass-workflow filters, the same rule for which
+     * uuids travel with an item, and the same job. The one difference is which items survive the
+     * filter — the ones whose id the caller sent.
+     *
+     * The review is recomputed here rather than trusted from the client: ids that are not in the
+     * recomputed set are ignored, never published. CHECK_PERMISSIONS stays on, so the job applies
+     * the caller's own publication rights on top.
+     *
+     * @param uuids the roots the review was computed for
+     * @param languages languages to publish
+     * @param allSubTree whether the review descended into independently publishing sub-nodes
+     * @param selectedItemIds ids, as {@link #itemId} builds them, of the rows to publish
+     * @param name optional label for the publication, recorded on the job
+     * @return true once the job is scheduled
+     * @throws EditorFormException if the repository or the scheduler refuses
+     */
+    public boolean publishSelection(Collection<String> uuids, Collection<String> languages, boolean allSubTree,
+                                    Collection<String> selectedItemIds, String name) throws EditorFormException {
+        if (selectedItemIds == null || selectedItemIds.isEmpty()) {
+            return false;
+        }
+
+        Set<String> selected = new HashSet<>(selectedItemIds);
+        JCRSessionWrapper session;
+        try {
+            session = JCRSessionFactory.getInstance().getCurrentUserSession();
+        } catch (Exception e) {
+            throw new EditorFormException("Cannot open a session to publish", e);
+        }
+
+        Collection<ComplexPublicationService.FullPublicationInfo> filteredInfos =
+            publicationService.getFullPublicationInfos(uuids, languages, allSubTree, session).stream()
+                .filter(info -> info.getPublicationStatus() != PublicationInfo.DELETED)
+                .filter(ComplexPublicationService.FullPublicationInfo::isAllowedToPublishWithoutWorkflow)
+                .filter(info -> selected.contains(itemId(info)))
+                .collect(Collectors.toList());
+
+        if (filteredInfos.isEmpty()) {
+            return false;
+        }
+
+        // Same rule as publish(): an item travels with its translation node and any deleted ones.
+        LinkedList<String> uuidsToPublish = new LinkedList<>();
+        for (ComplexPublicationService.FullPublicationInfo info : filteredInfos) {
+            if (info.getNodeIdentifier() != null) {
+                uuidsToPublish.add(info.getNodeIdentifier());
+            }
+
+            if (info.getTranslationNodeIdentifier() != null) {
+                uuidsToPublish.add(info.getTranslationNodeIdentifier());
+            }
+
+            uuidsToPublish.addAll(info.getDeletedTranslationNodeIdentifiers());
+        }
+
+        String workspaceName = session.getWorkspace().getName();
+        List<String> paths = new ArrayList<>();
+        for (String uuidToPublish : uuidsToPublish) {
+            try {
+                paths.add(session.getNodeByIdentifier(uuidToPublish).getPath());
+            } catch (RepositoryException e) {
+                throw new EditorFormException(e);
+            }
+        }
+
+        JobDetail jobDetail = BackgroundJob.createJahiaJob("Publication", PublicationJob.class);
+        JobDataMap jobDataMap = jobDetail.getJobDataMap();
+        jobDataMap.put(PublicationJob.PUBLICATION_UUIDS, uuidsToPublish);
+        jobDataMap.put(PublicationJob.PUBLICATION_PATHS, paths);
+        jobDataMap.put(PublicationJob.SOURCE, workspaceName);
+        jobDataMap.put(PublicationJob.DESTINATION, Constants.LIVE_WORKSPACE);
+        jobDataMap.put(PublicationJob.CHECK_PERMISSIONS, true);
+        if (name != null && !name.trim().isEmpty()) {
+            jobDataMap.put(PublicationJob.PUBLICATION_TITLE, name);
+        }
+
+        try {
+            schedulerService.scheduleJobNow(jobDetail);
+        } catch (SchedulerException e) {
+            throw new EditorFormException(e);
+        }
+
+        return true;
+    }
 }

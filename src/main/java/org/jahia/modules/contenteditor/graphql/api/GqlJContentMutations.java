@@ -24,14 +24,19 @@
 package org.jahia.modules.contenteditor.graphql.api;
 
 import graphql.annotations.annotationTypes.*;
+import org.jahia.modules.contenteditor.api.forms.EditorFormException;
+import org.jahia.modules.contenteditor.api.forms.PublicationService;
 import org.jahia.modules.contenteditor.graphql.api.tags.GqlTagManagerMutation;
+import org.jahia.modules.graphql.provider.dxm.osgi.annotations.GraphQLOsgiService;
 import org.jahia.modules.graphql.provider.dxm.DataFetchingException;
 import org.jahia.services.cache.CacheHelper;
 import org.jahia.services.content.JCRContentUtils;
 import org.jahia.services.content.JCRNodeWrapper;
 import org.jahia.services.content.JCRSessionFactory;
 
+import javax.inject.Inject;
 import javax.jcr.RepositoryException;
+import java.util.Collection;
 
 /**
  * The root class for the jContent mutation API
@@ -91,5 +96,33 @@ public class GqlJContentMutations {
     @GraphQLDescription("Tag manager mutations for a site, requires the tagManager permission on the site")
     public GqlTagManagerMutation getTagManager(@GraphQLNonNull @GraphQLName("siteKey") @GraphQLDescription("The site key") String siteKey) {
         return new GqlTagManagerMutation(siteKey);
+    }
+    private PublicationService publicationService;
+
+    @Inject
+    @GraphQLOsgiService
+    public void setPublicationService(PublicationService publicationService) {
+        this.publicationService = publicationService;
+    }
+
+    @GraphQLField
+    @GraphQLName("publishSelection")
+    @GraphQLDescription("Publishes the items of a publication review that the caller kept selected. The review is recomputed server side and the given ids are intersected against it, so ids outside it are ignored rather than trusted. Publication rights are still checked per node when the job runs")
+    public Boolean publishSelection(
+        @GraphQLNonNull @GraphQLName("uuids") @GraphQLDescription("UUIDs of the nodes the review was computed for") Collection<String> uuids,
+        @GraphQLNonNull @GraphQLName("itemIds") @GraphQLDescription("Ids, as jcontent.publication.infos reports them, of the rows to publish") Collection<String> itemIds,
+        @GraphQLName("languages") @GraphQLDescription("Languages to publish; defaults to the session language") Collection<String> languages,
+        @GraphQLName("allSubTree") @GraphQLDescription("Whether the review descended into independently publishing sub-nodes. Defaults to false") Boolean allSubTree,
+        @GraphQLName("name") @GraphQLDescription("Optional label recorded on the publication job") String name
+    ) {
+        try {
+            Collection<String> languagesToUse = (languages == null || languages.isEmpty()) ?
+                java.util.Collections.singletonList(JCRSessionFactory.getInstance().getCurrentUserSession().getLocale().toString()) :
+                languages;
+
+            return publicationService.publishSelection(uuids, languagesToUse, allSubTree != null && allSubTree, itemIds, name);
+        } catch (EditorFormException | RepositoryException e) {
+            throw new DataFetchingException(e);
+        }
     }
 }

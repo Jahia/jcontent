@@ -1623,6 +1623,37 @@ type GqlJContent {
 
 "jContent API"
 type GqlJContentMutations {
+    "Adds, replaces or removes categories on many content items or pages of the edit workspace. Each item is checked against the rights of the current user, needs jcr:modifyProperties and is saved on its own"
+    bulkCategorize(
+        "The paths or identifiers of the categories; may be empty with REPLACE, to remove every category"
+        categories: [String]!,
+        "The paths or identifiers of the items to change, the bulkActionsMaxItems configuration (1000 by default) at most: a longer list is refused entirely"
+        items: [String]!,
+        "The language the display names of the result are read in"
+        language: String,
+        "What to do with the categories"
+        mode: JContentBulkValuesMode!
+    ): JContentBulkResult
+    "Sets or clears properties on many content items or pages of the edit workspace. Each item is checked against the rights of the current user and its own definition, needs jcr:modifyProperties and is saved on its own, with all its changes or none"
+    bulkSetProperties(
+        "The changes, each on its own property"
+        changes: [InputJContentBulkPropertyChange]!,
+        "The paths or identifiers of the items to change, the bulkActionsMaxItems configuration (1000 by default) at most: a longer list is refused entirely"
+        items: [String]!,
+        "The language a translated property is written in when its change names none, and the language the display names of the result are read in"
+        language: String
+    ): JContentBulkResult
+    "Adds, replaces or removes tags on many content items or pages of the edit workspace. Each item is checked against the rights of the current user, needs jcr:modifyProperties and is saved on its own"
+    bulkTag(
+        "The paths or identifiers of the items to change, the bulkActionsMaxItems configuration (1000 by default) at most: a longer list is refused entirely"
+        items: [String]!,
+        "The language the display names of the result are read in"
+        language: String,
+        "What to do with the tags"
+        mode: JContentBulkValuesMode!,
+        "The tags; may be empty with REPLACE, to remove every tag"
+        tags: [String]!
+    ): JContentBulkResult
     "Flushes cache for a page, checks adminCache permission and node type"
     flushPageCache(
         "Page path"
@@ -3359,6 +3390,30 @@ type JCRTags {
     ): [JCRTag]
 }
 
+"An item a bulk action could not change"
+type JContentBulkFailure {
+    "Why the item was not changed, as a code that does not change"
+    code: JContentBulkErrorCode!
+    "The item as the call named it, a path or an identifier"
+    item: String!
+    "Why the item was not changed, as a sentence for the editor"
+    message: String
+    "The display name of the item, null when the item could not be read"
+    name: String
+    "The path of the item, or what the call named when the item could not be read"
+    path: String!
+}
+
+"What a bulk action did with each item: every item of the call is in exactly one of the three lists"
+type JContentBulkResult {
+    "The items that could not be changed, each with the reason"
+    failed: [JContentBulkFailure]!
+    "The items that were changed and saved, as the call named them"
+    saved: [String]!
+    "The items that already were in the wanted state and were not written, as the call named them"
+    unchanged: [String]!
+}
+
 type JWTToken {
     claims: String
     id: String
@@ -4833,6 +4888,40 @@ enum JCRPropertyType {
     WEAKREFERENCE
 }
 
+"Why a bulk action could not change an item"
+enum JContentBulkErrorCode {
+    "The current user may not change the item, or may not write the language"
+    ACCESS_DENIED
+    "Any other failure"
+    ERROR
+    "The change does not apply to the item: unknown property, wrong value, constraint"
+    INVALID_INPUT
+    "The item is not a content item or a page"
+    INVALID_TYPE
+    "The item is locked"
+    LOCKED
+    "The item does not exist, or the current user cannot read it"
+    NOT_FOUND
+}
+
+"What a bulk change does with the values a multiple property already holds"
+enum JContentBulkMultipleMode {
+    "Adds the values the property does not hold yet"
+    APPEND
+    "Replaces the values of the property"
+    REPLACE
+}
+
+"What a bulk action does with a list of tags or categories"
+enum JContentBulkValuesMode {
+    "Adds the values an item does not hold yet"
+    ADD
+    "Removes the values from an item"
+    REMOVE
+    "Replaces the values of an item; with no value, removes them all"
+    REPLACE
+}
+
 "Interval expressed in minutes"
 enum LoadInterval {
     "FIFTEEN"
@@ -5214,6 +5303,20 @@ input InputJCRProperty {
     "The value to set (for single valued properties)"
     value: String
     "The values to set (for multivalued properties)"
+    values: [String]
+}
+
+"One change of a bulk action: the values a property takes, or its removal"
+input InputJContentBulkPropertyChange {
+    "Removes the property instead of setting it. A mandatory property cannot be cleared"
+    clear: Boolean
+    "The language codes a translated property is written in, the language of the call by default"
+    languages: [String]
+    "What to do with the values a multiple property already holds, REPLACE by default"
+    mode: JContentBulkMultipleMode
+    "The name of the property"
+    name: String!
+    "The values as text: one for a single property, one or more for a multiple property. A date is an ISO 8601 date and time with its offset, a reference is the identifier or the path of the item it points to"
     values: [String]
 }
 

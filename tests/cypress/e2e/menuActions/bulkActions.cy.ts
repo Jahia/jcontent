@@ -1,4 +1,4 @@
-import {addNode, Button, createSite, deleteNode, deleteSite, getComponentBySelector} from '@jahia/cypress';
+import {addNode, Button, createSite, createUser, deleteNode, deleteSite, deleteUser, getComponentBySelector, grantRoles, lockNode} from '@jahia/cypress';
 import gql from 'graphql-tag';
 import {JContent} from '../../page-object';
 
@@ -7,6 +7,8 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
     const categoriesPath = '/sites/systemsite/categories';
     const names = ['bulk-a', 'bulk-b', 'bulk-c'];
     const paths = names.map(name => `/sites/${siteKey}/contents/${name}`);
+    const editor = {username: 'bulkActionsEditor', password: 'password'};
+    const lockNames = ['bulk-lock-a', 'bulk-lock-b', 'bulk-locked'];
 
     const visitAndSelect = (selected: string[]) => {
         const jcontent = JContent.visit(siteKey, 'en', 'content-folders/contents').switchToListMode();
@@ -72,6 +74,8 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
             primaryNodeType: 'jnt:category',
             properties: [{name: 'jcr:title', language: 'en', value: 'bulkcatone'}]
         });
+        createUser(editor.username, editor.password);
+        grantRoles(`/sites/${siteKey}`, ['editor-in-chief'], editor.username, 'USER');
     });
 
     beforeEach(() => {
@@ -81,6 +85,7 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
     after(() => {
         deleteSite(siteKey);
         deleteNode(`${categoriesPath}/bulkcatone`);
+        deleteUser(editor.username);
         cy.logout();
     });
 
@@ -138,6 +143,44 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         cy.get('[data-sel-role="bulk-replace-dialog"]').should('not.exist');
 
         read('text', 'value').should('deep.equal', {'bulk-a': 'replaced', 'bulk-b': 'replaced', 'bulk-c': 'replaced'});
+    });
+
+    it('lists the item that could not be changed, with the reason, and saves the others', () => {
+        lockNames.forEach(name => addNode({
+            parentPathOrId: `/sites/${siteKey}/contents`,
+            name,
+            primaryNodeType: 'jnt:bigText',
+            properties: [{name: 'text', value: 'before', language: 'en'}]
+        }));
+        // Root holds the lock: the editor who runs the bulk action cannot write this item.
+        lockNode(`/sites/${siteKey}/contents/bulk-locked`);
+
+        cy.logout();
+        cy.loginAndStoreSession(editor.username, editor.password);
+        visitAndSelect(lockNames);
+        openBulkEntry('bulkReplaceValue');
+        cy.get('[data-sel-role="bulk-replace-field"]').click();
+        cy.get('.moonstone-menu:not(.moonstone-hidden) li').contains('text').click();
+        cy.get('#bulk-replace-value').type('after', {force: true});
+        cy.get('[data-sel-role="bulk-replace-apply"]').should('not.be.disabled').click();
+
+        cy.get('[data-sel-role="bulk-result-dialog"]').should('be.visible');
+        cy.get('[data-sel-role="bulk-result-failure"]').should('have.length', 1);
+        cy.get('[data-sel-role="bulk-result-failure-name"]').should('have.text', 'bulk-locked');
+        cy.get('[data-sel-role="bulk-result-failure-reason"]').invoke('text').should('not.be.empty');
+        cy.get('[data-sel-role="bulk-result-close"]').click();
+        cy.get('[data-sel-role="bulk-result-dialog"]').should('not.exist');
+        cy.logout();
+
+        cy.apollo({
+            query: gql(`query($paths: [String!]!) {
+                jcr { nodesByPath(paths: $paths) { name property(name: "text", language: "en") { value } } }
+            }`),
+            variables: {paths: lockNames.map(name => `/sites/${siteKey}/contents/${name}`)},
+            fetchPolicy: 'no-cache'
+        }).its('data.jcr.nodesByPath')
+            .then(nodes => Object.fromEntries(nodes.map(node => [node.name, node.property?.value])))
+            .should('deep.equal', {'bulk-lock-a': 'after', 'bulk-lock-b': 'after', 'bulk-locked': 'before'});
     });
 
     it('does not offer the bulk actions for a content folder', () => {

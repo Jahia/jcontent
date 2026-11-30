@@ -1,6 +1,7 @@
-import {addNode, Button, createSite, createUser, deleteNode, deleteSite, deleteUser, getComponentBySelector, grantRoles, lockNode} from '@jahia/cypress';
+import {addNode, Button, createSite, createUser, deleteNode, deleteSite, deleteUser, enableModule, getComponentByRole, getComponentBySelector, grantRoles, lockNode} from '@jahia/cypress';
 import gql from 'graphql-tag';
 import {JContent} from '../../page-object';
+import {Picker} from '../../page-object/picker';
 
 describe('Bulk actions: tag, categorize, replace a value', () => {
     const siteKey = 'bulkActionsSite';
@@ -24,17 +25,21 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
 
     // Asks only what the property holds: `value` on a multiple property, or `refNodes` on a
     // non-reference one, is an error for the server.
-    const read = (property: string, kind: 'value' | 'values' | 'refs') => {
-        const selections = {value: 'value', values: 'values', refs: 'refNodes { name }'};
+    const read = (property: string, kind: 'value' | 'values' | 'ref' | 'refs', at = paths) => {
+        const selections = {value: 'value', values: 'values', ref: 'refNode { name }', refs: 'refNodes { name }'};
         return cy.apollo({
             query: gql(`query($paths: [String!]!, $property: String!) {
                 jcr { nodesByPath(paths: $paths) { name property(name: $property, language: "en") { ${selections[kind]} } } }
             }`),
-            variables: {paths, property},
+            variables: {paths: at, property},
             fetchPolicy: 'no-cache'
         }).its('data.jcr.nodesByPath').then(nodes => Object.fromEntries(nodes.map(node => {
             if (kind === 'refs') {
                 return [node.name, (node.property?.refNodes || []).map(ref => ref.name)];
+            }
+
+            if (kind === 'ref') {
+                return [node.name, node.property?.refNode?.name ?? null];
             }
 
             return [node.name, node.property?.[kind] ?? null];
@@ -55,6 +60,22 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         cy.get('[data-sel-role="bulk-values-picker"]').should('contain', tag);
     };
 
+    // The row of a field in the Replace values dialog, counted from 0.
+    const chooseField = (row: number, name: string) => {
+        cy.get('[data-sel-role="bulk-replace-row"]').eq(row).find('[data-sel-role="bulk-replace-field"]').click();
+        cy.get('.moonstone-menu:not(.moonstone-hidden) li').contains(name).click();
+    };
+
+    const applyReplace = () => {
+        cy.get('[data-sel-role="bulk-replace-apply"]').should('not.be.disabled').click();
+        cy.get('[data-sel-role="bulk-replace-dialog"]').should('not.exist');
+    };
+
+    const addNodes = (primaryNodeType: string, nodes: {[name: string]: object[]}) => {
+        Object.entries(nodes).forEach(([name, properties]) => addNode({parentPathOrId: `/sites/${siteKey}/contents`, name, primaryNodeType, properties}));
+        return Object.keys(nodes).map(name => `/sites/${siteKey}/contents/${name}`);
+    };
+
     const apply = (fieldKey: string) => {
         cy.get('[data-sel-role="bulk-values-apply"]').should('not.be.disabled').click();
         cy.get(`[data-sel-role="bulk-values-dialog-${fieldKey}"]`).should('not.exist');
@@ -62,6 +83,7 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
 
     before(() => {
         createSite(siteKey, {templateSet: 'dx-base-demo-templates', serverName: 'localhost', locale: 'en'});
+        enableModule('jcontent-test-module', siteKey);
         names.forEach(name => addNode({
             parentPathOrId: `/sites/${siteKey}/contents`,
             name,
@@ -137,7 +159,7 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         cy.get('[data-sel-role="bulk-replace-dialog"]').should('be.visible');
         cy.get('[data-sel-role="bulk-replace-field"]').click();
         cy.get('.moonstone-menu:not(.moonstone-hidden) li').contains('text').click();
-        cy.get('#bulk-replace-value').type('replaced', {force: true});
+        cy.get('#bulk-replace-value-0').type('replaced', {force: true});
         cy.get('[data-sel-role="bulk-replace-language"]').should('be.visible');
         cy.get('[data-sel-role="bulk-replace-apply"]').should('not.be.disabled').click();
         cy.get('[data-sel-role="bulk-replace-dialog"]').should('not.exist');
@@ -161,7 +183,7 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         openBulkEntry('bulkReplaceValue');
         cy.get('[data-sel-role="bulk-replace-field"]').click();
         cy.get('.moonstone-menu:not(.moonstone-hidden) li').contains('text').click();
-        cy.get('#bulk-replace-value').type('after', {force: true});
+        cy.get('#bulk-replace-value-0').type('after', {force: true});
         cy.get('[data-sel-role="bulk-replace-apply"]').should('not.be.disabled').click();
 
         cy.get('[data-sel-role="bulk-result-dialog"]').should('be.visible');
@@ -181,6 +203,62 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         }).its('data.jcr.nodesByPath')
             .then(nodes => Object.fromEntries(nodes.map(node => [node.name, node.property?.value])))
             .should('deep.equal', {'bulk-lock-a': 'after', 'bulk-lock-b': 'after', 'bulk-locked': 'before'});
+    });
+
+    it('sets two fields of every selected item in one run', () => {
+        const at = addNodes('cent:testJsonOverrides', {
+            'bulk-two-a': [{name: 'testField', value: 'before'}],
+            'bulk-two-b': []
+        });
+        visitAndSelect(['bulk-two-a', 'bulk-two-b']);
+        openBulkEntry('bulkReplaceValue');
+        chooseField(0, 'testField');
+        cy.get('#bulk-replace-value-0').type('one', {force: true});
+        cy.get('[data-sel-role="bulk-replace-add-field"]').click();
+        cy.get('[data-sel-role="bulk-replace-row"]').should('have.length', 2);
+        chooseField(1, 'moveField');
+        cy.get('#bulk-replace-value-1').type('two', {force: true});
+        applyReplace();
+
+        read('testField', 'value', at).should('deep.equal', {'bulk-two-a': 'one', 'bulk-two-b': 'one'});
+        read('moveField', 'value', at).should('deep.equal', {'bulk-two-a': 'two', 'bulk-two-b': 'two'});
+    });
+
+    it('adds a value to a multiple field and keeps the values each item holds', () => {
+        const at = addNodes('cent:checkboxChoiceList', {
+            'bulk-append-a': [{name: 'checkboxes', values: ['choice3']}],
+            'bulk-append-b': [{name: 'checkboxes', values: ['choice2', 'choice1']}]
+        });
+        visitAndSelect(['bulk-append-a', 'bulk-append-b']);
+        openBulkEntry('bulkReplaceValue');
+        chooseField(0, 'checkboxes');
+        cy.get('#bulk-replace-mode-0-append').check({force: true});
+        cy.get('[data-sel-role="bulk-replace-choice"]').click();
+        cy.get('.moonstone-menu:not(.moonstone-hidden) li').contains('choice2').click();
+        // The list of a multiple choice stays open.
+        cy.get('.moonstone-menu_overlay').click();
+        applyReplace();
+
+        read('checkboxes', 'values', at).should('deep.equal', {'bulk-append-a': ['choice3', 'choice2'], 'bulk-append-b': ['choice2', 'choice1']});
+    });
+
+    it('sets a reference chosen in the picker on every selected item', () => {
+        const at = addNodes('cent:testJsonOverrides', {'bulk-ref-a': [], 'bulk-ref-b': []});
+        visitAndSelect(['bulk-ref-a', 'bulk-ref-b']);
+        openBulkEntry('bulkReplaceValue');
+        chooseField(0, 'pickerOverrideField');
+        cy.get('[data-sel-role="bulk-replace-pick"]').click();
+
+        const picker = getComponentByRole(Picker, 'picker-dialog');
+        picker.getAccordionItem('picker-content-folders').click().getHeader().should('be.visible');
+        picker.wait();
+        picker.getTable().getRowByName('bulk-a').get().should('be.visible').click();
+        picker.select();
+
+        cy.get('[data-sel-role="bulk-replace-reference"]').should('contain', 'bulk-a');
+        applyReplace();
+
+        read('pickerOverrideField', 'ref', at).should('deep.equal', {'bulk-ref-a': 'bulk-a', 'bulk-ref-b': 'bulk-a'});
     });
 
     it('does not offer the bulk actions for a content folder', () => {

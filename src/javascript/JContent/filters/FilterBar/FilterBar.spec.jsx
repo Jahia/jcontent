@@ -1,7 +1,7 @@
 import React from 'react';
 import {mount} from 'enzyme';
 import {act} from 'react-dom/test-utils';
-import {Button, CollectionBar} from '@jahia/moonstone';
+import {Button, CheckboxItem, CollectionBar, Dropdown} from '@jahia/moonstone';
 import {FilterBar} from './FilterBar';
 import {FilterSelector} from './FilterSelector';
 import {collectionBarLabels, filterValueLabel} from './filterLabels';
@@ -95,6 +95,48 @@ describe('FilterBar', () => {
             barFilter(wrapper, 'std:tags').onClose({reason: 'close'});
         });
         expect(onChange).toHaveBeenCalledWith([{field: 'std:tags', operator: 'contains', value: 'press'}]);
+    });
+
+    it('ticks the values of a choice as checkboxes in the selector', () => {
+        const onChange = jest.fn();
+        const wrapper = render({onChange, filters: []});
+        const selector = openSelector(wrapper, 'prop:options');
+        expect(selector.find(Dropdown)).toHaveLength(1);
+        expect(selector.find(CheckboxItem).map(item => item.props().label)).toEqual(['Garage', 'Pool']);
+        act(() => {
+            selector.find('input[type="checkbox"]').at(1).simulate('change', {target: {checked: true}});
+        });
+        wrapper.update();
+        act(() => {
+            barFilter(wrapper, 'prop:options').onClose({reason: 'close'});
+        });
+        expect(onChange).toHaveBeenCalledWith([{field: 'prop:options', operator: 'is', value: ['pool']}]);
+    });
+
+    it('searches the values of a long choice', () => {
+        const options = Array.from({length: 15}, (_, index) => ({value: `c${index}`, label: `Country ${index}`}));
+        const country = {key: 'prop:country', label: 'Country', kind: 'choice', property: 'country', options};
+        const selector = mount(<FilterSelector field={country} draft={{operator: 'is'}} onDraftChange={jest.fn()} onApply={jest.fn()}/>);
+        expect(selector.find(CheckboxItem)).toHaveLength(15);
+        selector.find('input').not('[type="checkbox"]').first().simulate('change', {target: {value: 'country 1'}});
+        expect(selector.find(CheckboxItem).map(item => item.props().label)).toEqual(['Country 1', 'Country 10', 'Country 11', 'Country 12', 'Country 13', 'Country 14']);
+    });
+
+    it('closes only the open list of the condition on Escape', () => {
+        const overlay = document.createElement('div');
+        overlay.className = 'moonstone-menu_overlay';
+        const onOverlayClick = jest.fn();
+        overlay.addEventListener('click', onOverlayClick);
+        document.body.append(overlay);
+        const selector = mount(<FilterSelector field={fields[1]} draft={{operator: 'contains'}} onDraftChange={jest.fn()} onApply={jest.fn()}/>);
+        const preventDefault = jest.fn();
+        selector.find('div').first().simulate('keydown', {key: 'Escape', preventDefault});
+        expect(onOverlayClick).toHaveBeenCalledTimes(1);
+        expect(preventDefault).toHaveBeenCalledTimes(1);
+
+        overlay.remove();
+        selector.find('div').first().simulate('keydown', {key: 'Escape', preventDefault});
+        expect(preventDefault).toHaveBeenCalledTimes(1);
     });
 
     it('case 4: discards the draft on Escape', () => {

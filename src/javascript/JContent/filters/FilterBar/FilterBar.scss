@@ -82,3 +82,21 @@
 .selectorControl {
     min-width: 220px;
 }
+
+// The condition and the value, laid out by the body of the selector around them
+.selectorFields {
+    display: contents;
+}
+
+// The values of a choice: a long list scrolls inside the selector, so its footer stays in view
+.choiceList {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    width: 100%;
+}
+
+.choiceOptions {
+    max-height: 240px;
+    overflow-y: auto;
+}

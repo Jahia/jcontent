@@ -801,6 +801,7 @@
         "close": "Close",
         "operatorField": "Condition",
         "valueField": "Value",
+        "searchValues": "Find a value",
         "emptyList": "No item matches the filters."
       }
     },

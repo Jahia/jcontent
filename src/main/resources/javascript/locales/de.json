@@ -794,6 +794,7 @@
         "close": "Schließen",
         "operatorField": "Bedingung",
         "valueField": "Wert",
+        "searchValues": "Wert suchen",
         "emptyList": "Kein Element entspricht den Filtern."
       }
     },

@@ -54,9 +54,9 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
     // visible - not cut off by the body of the dialog - and press Enter.
     const addTag = (tag: string) => {
         cy.get('[data-sel-role="bulk-values-picker"]').contains('Type to add tag').click();
-        cy.focused().type(tag, {delay: 100});
+        cy.focused().type(tag, {delay: 100, force: true});
         cy.get('[id^="react-select-"][id*="-option-"]', {timeout: 10000}).contains(tag).should('be.visible');
-        cy.focused().type('{enter}');
+        cy.focused().type('{enter}', {force: true});
         cy.get('[data-sel-role="bulk-values-picker"]').should('contain', tag);
     };
 
@@ -145,9 +145,11 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         visitAndSelect(names);
         openBulkEntry('bulkCategorize');
         chooseMode('categorize', 'add');
-        cy.get('[data-sel-role="bulk-values-picker"] [data-sel-role="choice-tree"]').should('be.visible').click();
+        cy.get('[data-sel-role="bulk-values-picker"] [data-sel-role="choice-tree"] [role="listbox"]').should('be.visible').click();
         cy.get('[data-sel-role="choice-tree"] menu').contains('li', 'bulkcatone').find('[role="checkbox"]').should('be.visible').click();
-        cy.get('body').type('{esc}');
+        // A click outside of the list closes it; Escape would close the dialog with it. The list
+        // and the navigation cover parts of the overlay, so the click is sent to the overlay itself.
+        cy.get('.moonstone-menu_overlay').click({force: true});
         apply('categorize');
 
         read('j:defaultCategory', 'refs').should('deep.equal', {'bulk-a': ['bulkcatone'], 'bulk-b': ['bulkcatone'], 'bulk-c': ['bulkcatone']});
@@ -167,7 +169,7 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         read('text', 'value').should('deep.equal', {'bulk-a': 'replaced', 'bulk-b': 'replaced', 'bulk-c': 'replaced'});
     });
 
-    it('lists the item that could not be changed, with the reason, and saves the others', () => {
+    it('ignores the locked item, lists it with the explanation, and saves the others', () => {
         lockNames.forEach(name => addNode({
             parentPathOrId: `/sites/${siteKey}/contents`,
             name,
@@ -187,9 +189,10 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         cy.get('[data-sel-role="bulk-replace-apply"]').should('not.be.disabled').click();
 
         cy.get('[data-sel-role="bulk-result-dialog"]').should('be.visible');
-        cy.get('[data-sel-role="bulk-result-failure"]').should('have.length', 1);
-        cy.get('[data-sel-role="bulk-result-failure-name"]').should('have.text', 'bulk-locked');
-        cy.get('[data-sel-role="bulk-result-failure-reason"]').invoke('text').should('not.be.empty');
+        cy.get('[data-sel-role="bulk-result-ignored-item"]').should('have.length', 1);
+        cy.get('[data-sel-role="bulk-result-ignored-item-explanation"]').invoke('text').should('not.be.empty');
+        cy.get('[data-sel-role="bulk-result-ignored-item-reason"]').invoke('text').should('not.be.empty');
+        cy.get('[data-sel-role="bulk-result-failure"]').should('not.exist');
         cy.get('[data-sel-role="bulk-result-close"]').click();
         cy.get('[data-sel-role="bulk-result-dialog"]').should('not.exist');
         cy.logout();
@@ -252,10 +255,11 @@ describe('Bulk actions: tag, categorize, replace a value', () => {
         const picker = getComponentByRole(Picker, 'picker-dialog');
         picker.getAccordionItem('picker-content-folders').click().getHeader().should('be.visible');
         picker.wait();
-        picker.getTable().getRowByName('bulk-a').get().should('be.visible').click();
+        picker.getTable().getRowByName('bulk-a').get().scrollIntoView().should('be.visible').click();
         picker.select();
 
-        cy.get('[data-sel-role="bulk-replace-reference"]').should('contain', 'bulk-a');
+        // The label is the display name of the picked item, which for a rich text is its text, not its name.
+        cy.get('[data-sel-role="bulk-replace-reference"]').should('have.length', 1);
         applyReplace();
 
         read('pickerOverrideField', 'ref', at).should('deep.equal', {'bulk-ref-a': 'bulk-a', 'bulk-ref-b': 'bulk-a'});

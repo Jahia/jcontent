@@ -8,9 +8,9 @@ import {BulkResultDialog} from './BulkResultDialog/BulkResultDialog';
 const DIALOG_KEY = 'bulkResultDialog';
 
 /**
- * Tells the editor what a bulk action did. A run where no item failed and none was left out gets a
- * notification with the saved and unchanged counts; any other run opens a dialog that lists the
- * failed items and the reason of each.
+ * Tells the editor what a bulk action did. A run where no item was ignored, none failed and none was
+ * left out gets a notification with the saved and unchanged counts; any other run opens a dialog that
+ * lists the ignored and the failed items, and the reason of each.
  *
  * @param {import('./bulkResult').BulkResult} result
  */

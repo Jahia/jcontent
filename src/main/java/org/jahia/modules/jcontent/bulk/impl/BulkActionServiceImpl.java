@@ -10,6 +10,7 @@ import org.jahia.modules.jcontent.bulk.BulkMultipleMode;
 import org.jahia.modules.jcontent.bulk.BulkPropertyChange;
 import org.jahia.modules.jcontent.bulk.BulkResult;
 import org.jahia.modules.jcontent.bulk.BulkValuesMode;
+import org.jahia.services.content.JCRContentUtils;
 import org.jahia.services.content.JCRNodeWrapper;
 import org.jahia.services.content.JCRPropertyWrapper;
 import org.jahia.services.content.JCRSessionFactory;
@@ -271,6 +272,11 @@ public class BulkActionServiceImpl implements BulkActionService {
 
         if (!node.hasPermission(Privilege.JCR_MODIFY_PROPERTIES)) {
             throw new BulkItemException(BulkErrorCode.ACCESS_DENIED, BulkErrors.ACCESS_DENIED_MESSAGE);
+        }
+
+        // The lock of an item does not cover its translations: without this check a translated property would be written.
+        if (JCRContentUtils.isLockedAndCannotBeEdited(node)) {
+            throw new BulkItemException(BulkErrorCode.LOCKED, BulkErrors.LOCKED_MESSAGE);
         }
     }
 

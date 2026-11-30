@@ -6,14 +6,43 @@ import {summarizeBulkResult} from '../bulkResult';
 import styles from '../BulkDialog.scss';
 
 const prefix = 'jcontent:label.contentManager.bulkActions.result';
-const COUNTS = ['saved', 'unchanged', 'failed', 'notProcessed'];
+const COUNTS = ['saved', 'unchanged', 'ignored', 'failed', 'notProcessed'];
+// A line the report only shows when it counts something.
+const OPTIONAL_COUNTS = ['ignored', 'notProcessed'];
+
+const Items = ({title, explanation, items, role, unknownReason}) => (
+    <div className={styles.section}>
+        <Typography variant="caption" weight="bold">{title}</Typography>
+        {explanation && <Typography variant="caption" data-sel-role={`bulk-result-${role}-explanation`}>{explanation}</Typography>}
+        <ul className={styles.failures} data-sel-role={`bulk-result-${role}s`}>
+            {items.map(item => (
+                <li key={item.path} className={styles.failure} title={item.path} data-sel-role={`bulk-result-${role}`}>
+                    <Typography weight="bold" data-sel-role={`bulk-result-${role}-name`}>
+                        {item.name || item.path}
+                    </Typography>
+                    <Typography variant="caption" data-sel-role={`bulk-result-${role}-reason`}>
+                        {item.reason || unknownReason}
+                    </Typography>
+                </li>
+            ))}
+        </ul>
+    </div>
+);
+
+Items.propTypes = {
+    title: PropTypes.string.isRequired,
+    explanation: PropTypes.string,
+    items: PropTypes.array.isRequired,
+    role: PropTypes.string.isRequired,
+    unknownReason: PropTypes.string.isRequired
+};
 
 export const BulkResultDialog = ({isOpen, result, onClose}) => {
     const {t} = useTranslation('jcontent');
     const summary = summarizeBulkResult(result);
     const failed = Array.isArray(result.failed) ? result.failed : [];
-    // A run that was not stopped has no use for a "not processed" line.
-    const counts = COUNTS.filter(key => key !== 'notProcessed' || summary.notProcessed > 0);
+    const ignored = Array.isArray(result.ignored) ? result.ignored : [];
+    const counts = COUNTS.filter(key => !OPTIONAL_COUNTS.includes(key) || summary[key] > 0);
 
     return (
         <Modal isOpen={isOpen} size="medium" data-sel-role="bulk-result-dialog" onOpenChange={open => !open && onClose()}>
@@ -27,22 +56,15 @@ export const BulkResultDialog = ({isOpen, result, onClose}) => {
                             </li>
                         ))}
                     </ul>
+                    {ignored.length > 0 && (
+                        <Items title={t(`${prefix}.ignoredItems`)}
+                               explanation={t(`${prefix}.ignoredExplanation`)}
+                               items={ignored}
+                               role="ignored-item"
+                               unknownReason={t(`${prefix}.unknownReason`)}/>
+                    )}
                     {failed.length > 0 && (
-                        <div className={styles.section}>
-                            <Typography variant="caption" weight="bold">{t(`${prefix}.failedItems`)}</Typography>
-                            <ul className={styles.failures} data-sel-role="bulk-result-failures">
-                                {failed.map(item => (
-                                    <li key={item.path} className={styles.failure} title={item.path} data-sel-role="bulk-result-failure">
-                                        <Typography weight="bold" data-sel-role="bulk-result-failure-name">
-                                            {item.name || item.path}
-                                        </Typography>
-                                        <Typography variant="caption" data-sel-role="bulk-result-failure-reason">
-                                            {item.reason || t(`${prefix}.unknownReason`)}
-                                        </Typography>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
+                        <Items title={t(`${prefix}.failedItems`)} items={failed} role="failure" unknownReason={t(`${prefix}.unknownReason`)}/>
                     )}
                 </ModalBody>
                 <ModalFooter>
@@ -58,6 +80,7 @@ BulkResultDialog.propTypes = {
     result: PropTypes.shape({
         saved: PropTypes.oneOfType([PropTypes.array, PropTypes.number]),
         unchanged: PropTypes.oneOfType([PropTypes.array, PropTypes.number]),
+        ignored: PropTypes.array,
         failed: PropTypes.array,
         notProcessed: PropTypes.oneOfType([PropTypes.array, PropTypes.number])
     }).isRequired,

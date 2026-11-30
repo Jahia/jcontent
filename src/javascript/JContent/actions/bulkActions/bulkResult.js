@@ -8,23 +8,26 @@
  * @property {{path: string, name: (string|undefined), reason: (string|undefined)}[]} [failed] the items that could
  *           not be changed: `name` is the display name, the report shows `path` without it; `reason` is the
  *           message of the server
+ * @property {{path: string, name: (string|undefined), reason: (string|undefined)}[]} [ignored] the items left alone
+ *           because they are locked
  * @property {string[]|number} [notProcessed] the items that were not attempted because the run was stopped
  */
 
 const countOf = value => (Array.isArray(value) ? value.length : Number(value) || 0);
 
 /**
- * The counts of a BulkResult. `isQuiet` tells that every item was dealt with and none failed:
+ * The counts of a BulkResult. `isQuiet` tells that every item was dealt with, none was ignored and none failed:
  * a notification is then enough.
  *
  * @param {BulkResult} result
  */
-export const summarizeBulkResult = ({saved, unchanged, failed, notProcessed} = {}) => {
+export const summarizeBulkResult = ({saved, unchanged, ignored, failed, notProcessed} = {}) => {
     const counts = {
         saved: countOf(saved),
         unchanged: countOf(unchanged),
+        ignored: countOf(ignored),
         failed: countOf(failed),
         notProcessed: countOf(notProcessed)
     };
-    return {...counts, isQuiet: counts.failed === 0 && counts.notProcessed === 0};
+    return {...counts, isQuiet: counts.ignored === 0 && counts.failed === 0 && counts.notProcessed === 0};
 };

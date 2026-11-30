@@ -129,10 +129,11 @@ A result is plain data. Your code, or your server, can build it.
 |---|---|---|
 | `saved` | `string[]` or `number` | Paths, or count, of the changed items. |
 | `unchanged` | `string[]` or `number` | Optional. Items left alone because they already were in the wanted state. |
+| `ignored` | `{path, name, reason}[]` | Optional. Items left alone because they are locked. The report lists them and explains why. |
 | `failed` | `{path, name, reason}[]` | Optional. Items that could not be changed. `name` is the display name; the report shows `path` without it. `reason` is the message of the server. |
 | `notProcessed` | `string[]` or `number` | Optional. Items that were not attempted because the run was stopped. |
 
-`notify(result)` shows a notification with the saved and unchanged counts when no item failed and none was left out. Otherwise it opens a dialog with the counts and the list of the failed items, each with its reason.
+`notify(result)` shows a notification with the saved and unchanged counts when no item was ignored, none failed and none was left out. Otherwise it opens a dialog with the counts, the list of the ignored items and the list of the failed items, each with its reason.
 
 ### The limit
 

@@ -472,7 +472,7 @@
         },
         "replaceValue": {
           "action": "Remplacer une valeur",
-          "title": "Remplacer une valeur sur les éléments sélectionnés",
+          "title": "Remplacer des valeurs sur les éléments sélectionnés",
           "field": "Champ",
           "chooseField": "Choisir un champ",
           "newValue": "Nouvelle valeur",
@@ -482,7 +482,19 @@
           "onePerLine": "Une valeur par ligne",
           "clear": "Supprimer la valeur",
           "languageOnly": "Ce champ est traduit : seule la valeur en {{language}} change.",
-          "noFields": "Les éléments sélectionnés n'ont aucun champ commun modifiable ici."
+          "noFields": "Les éléments sélectionnés n'ont aucun champ commun modifiable ici.",
+          "addField": "Ajouter un champ",
+          "removeField": "Retirer ce champ",
+          "mode": {
+            "replace": "Remplacer toutes les valeurs",
+            "append": "Ajouter aux valeurs existantes"
+          },
+          "languages": "Langues",
+          "chooseLanguages": "Choisir les langues",
+          "chooseContent": "Choisir un contenu",
+          "chooseContents": "Choisir des contenus",
+          "removeReference": "Retirer ce contenu",
+          "publish": "Ouvrir la publication des éléments modifiés après l'enregistrement"
         }
       },
       "selection": {

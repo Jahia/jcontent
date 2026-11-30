@@ -476,7 +476,7 @@
         },
         "replaceValue": {
           "action": "Replace a value",
-          "title": "Replace a value on the selected items",
+          "title": "Replace values on the selected items",
           "field": "Field",
           "chooseField": "Choose a field",
           "newValue": "New value",
@@ -486,7 +486,19 @@
           "onePerLine": "One value per line",
           "clear": "Remove the value",
           "languageOnly": "This field is translated: only the {{language}} value changes.",
-          "noFields": "The selected items have no field in common that can be changed here."
+          "noFields": "The selected items have no field in common that can be changed here.",
+          "addField": "Add a field",
+          "removeField": "Remove this field",
+          "mode": {
+            "replace": "Replace all the values",
+            "append": "Add to the existing values"
+          },
+          "languages": "Languages",
+          "chooseLanguages": "Choose the languages",
+          "chooseContent": "Choose a content",
+          "chooseContents": "Choose contents",
+          "removeReference": "Remove this content",
+          "publish": "Open the publication of the changed items after saving"
         }
       },
       "selection": {

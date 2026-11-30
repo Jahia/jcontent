@@ -15,8 +15,9 @@ const prefix = 'jcontent:label.contentManager.bulkActions';
  *
  * `run({signal, onProgress})` does the write and resolves with a BulkResult. It passes `signal` and
  * `onProgress` to bulkMutate; `onProgress` takes `{done, total}`, in items.
+ * `onDone(result)` is called once the dialog is closed and the result reported.
  */
-export const BulkDialog = ({isOpen, title, paths, dialogRole, rolePrefix, isApplicable, run, onClose, children}) => {
+export const BulkDialog = ({isOpen, title, paths, dialogRole, rolePrefix, isApplicable, run, onDone, onClose, children}) => {
     const {t} = useTranslation('jcontent');
     const notify = useNotifyBulkResult();
     const [progress, setProgress] = useState(null);
@@ -37,6 +38,7 @@ export const BulkDialog = ({isOpen, title, paths, dialogRole, rolePrefix, isAppl
             triggerRefetchAll();
             onClose();
             notify(result);
+            onDone?.(result);
         } catch (e) {
             setError(e?.message || t(`${prefix}.failed`));
         } finally {
@@ -117,6 +119,7 @@ BulkDialog.propTypes = {
     rolePrefix: PropTypes.string.isRequired,
     isApplicable: PropTypes.bool.isRequired,
     run: PropTypes.func.isRequired,
+    onDone: PropTypes.func,
     onClose: PropTypes.func.isRequired,
     children: PropTypes.node
 };

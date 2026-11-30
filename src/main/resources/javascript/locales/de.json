@@ -472,7 +472,7 @@
         },
         "replaceValue": {
           "action": "Wert ersetzen",
-          "title": "Wert in den ausgewählten Elementen ersetzen",
+          "title": "Werte in den ausgewählten Elementen ersetzen",
           "field": "Feld",
           "chooseField": "Feld wählen",
           "newValue": "Neuer Wert",
@@ -482,7 +482,19 @@
           "onePerLine": "Ein Wert pro Zeile",
           "clear": "Wert entfernen",
           "languageOnly": "Dieses Feld ist übersetzt: nur der Wert in {{language}} ändert sich.",
-          "noFields": "Die ausgewählten Elemente haben kein gemeinsames Feld, das hier geändert werden kann."
+          "noFields": "Die ausgewählten Elemente haben kein gemeinsames Feld, das hier geändert werden kann.",
+          "addField": "Feld hinzufügen",
+          "removeField": "Dieses Feld entfernen",
+          "mode": {
+            "replace": "Alle Werte ersetzen",
+            "append": "Zu den vorhandenen Werten hinzufügen"
+          },
+          "languages": "Sprachen",
+          "chooseLanguages": "Sprachen wählen",
+          "chooseContent": "Inhalt wählen",
+          "chooseContents": "Inhalte wählen",
+          "removeReference": "Diesen Inhalt entfernen",
+          "publish": "Nach dem Speichern die Veröffentlichung der geänderten Elemente öffnen"
         }
       },
       "selection": {

@@ -5,6 +5,41 @@
     margin-top: var(--spacing-medium);
 }
 
+.row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-small);
+    margin-top: var(--spacing-medium);
+    padding: var(--spacing-small);
+
+    border: 1px solid var(--color-gray_light);
+}
+
+.rowHeader {
+    display: flex;
+    gap: var(--spacing-small);
+    align-items: center;
+}
+
+.references {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-nano);
+    margin: 0;
+    padding: 0;
+
+    list-style: none;
+}
+
+.reference {
+    display: flex;
+    gap: var(--spacing-small);
+    justify-content: space-between;
+    align-items: center;
+
+    overflow-wrap: anywhere;
+}
+
 .pickerSection {
     min-height: 360px;
 }

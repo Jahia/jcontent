@@ -1,11 +1,11 @@
 // Migrated from the legacy Selenium class ShowUntranslatedContentsTest (Jahia/selenium#1679), FT-001, FT-003 and FT-004.
 // FT-002 is covered by the test 'should display no visibility (language), untranslated badges' of contentStatus.cy.ts.
+// FT-005 is dropped at review: Page Builder always shows the noTranslation badge, so nothing turns it off.
 
 import {addNode, context, createSite, createUser, deleteUser, grantRoles, jfaker} from '@jahia/cypress';
 import gql from 'graphql-tag';
 import {ContentEditor, JContent} from '../../page-object';
 
-// Every site and user of this spec starts with this prefix, so a run removes what an earlier run left.
 const prefix = 'untranslatedStatus';
 const uniqueName = (kind: string) => `${prefix}${kind}${jfaker.string.alphanumeric({length: 8, casing: 'lower'})}`;
 
@@ -20,7 +20,7 @@ const removeStaleFixtures = () => {
         }`,
         variables: {
             sites: `SELECT * FROM [jnt:virtualsite] WHERE ISDESCENDANTNODE('/sites') AND LOCALNAME() LIKE '${prefix}%'`,
-            users: `SELECT * FROM [jnt:user] WHERE LOCALNAME() LIKE '${prefix}%'`
+            users: `SELECT * FROM [jnt:user] WHERE ISDESCENDANTNODE('/users') AND LOCALNAME() LIKE '${prefix}%'`
         }
     }).then(result => {
         result.data.jcr.sites.nodes.forEach(({name}) => cy.executeGroovy('jcontent/deleteSite.groovy', {SITEKEY: name}));
@@ -28,15 +28,13 @@ const removeStaleFixtures = () => {
     });
 };
 
-// One journey, as in the legacy class: each test starts from the state the previous one left.
 describe('Page builder - untranslated content status', {testIsolation: false}, () => {
     const siteKey = uniqueName('site');
     const editor = uniqueName('editor');
-    const password = jfaker.internet.password({safe: true});
+    const password = jfaker.internet.password();
     const areaPath = `/sites/${siteKey}/home/area-main`;
     const eventPath = `${areaPath}/event`;
     const textPath = `${areaPath}/text`;
-    // The assertions read the titles and the texts in the rendered page, so they keep their faker form.
     const english = {
         title: jfaker.lorem.words({min: 3, max: 3, safe: true}),
         location: jfaker.location.city(),
@@ -55,9 +53,10 @@ describe('Page builder - untranslated content status', {testIsolation: false}, (
     const noTranslationBadgeOf = (path: string) => boxOf(path).find(statusSelector('noTranslation'));
 
     // One query loads the statuses of the whole frame, and the box of the area proves it returned.
-    const assertNoTranslationBadge = (path: string) => {
+    const assertNoTranslationBadge = (path?: string) => {
         boxOf(areaPath).should('exist');
-        activeFrame().find(`[data-jahia-path="${path}"] ${statusSelector('noTranslation')}`).should('not.exist');
+        const scope = path ? `[data-jahia-path="${path}"] ` : '';
+        activeFrame().find(`${scope}${statusSelector('noTranslation')}`).should('not.exist');
     };
 
     const editInContentEditor = (path: string) => {
@@ -101,7 +100,7 @@ describe('Page builder - untranslated content status', {testIsolation: false}, (
     });
 
     after(() => {
-        cy.visit('/cms/logout', {failOnStatusCode: false});
+        cy.logout();
         cy.executeGroovy('jcontent/deleteSite.groovy', {SITEKEY: siteKey});
         deleteUser(editor);
     });
@@ -119,7 +118,6 @@ describe('Page builder - untranslated content status', {testIsolation: false}, (
     it('FT-003: translating a content with several fields removes its untranslated badge', () => {
         context.tag('multilanguage', 'show-untranslated', 'translate-event', 'testrail-case-727684');
         JContent.visit(siteKey, 'fr', 'pages/home').switchToPageBuilder();
-        // The GIVEN of FT-003 is the state that FT-002 describes: both contents carry the badge in French.
         noTranslationBadgeOf(eventPath).should('be.visible').and('contain', 'FR');
         noTranslationBadgeOf(textPath).should('be.visible').and('contain', 'FR');
 
@@ -128,7 +126,7 @@ describe('Page builder - untranslated content status', {testIsolation: false}, (
         contentEditor.getSmallTextField('jnt:event_location', false).addNewValue(french.location);
         contentEditor.save();
 
-        moduleOf(eventPath).should('contain', french.title);
+        moduleOf(eventPath).should('contain', french.title).and('contain', french.location);
         assertNoTranslationBadge(eventPath);
         noTranslationBadgeOf(textPath).should('be.visible').and('contain', 'FR');
     });
@@ -142,9 +140,7 @@ describe('Page builder - untranslated content status', {testIsolation: false}, (
         contentEditor.save();
 
         moduleOf(textPath).should('contain', french.text);
-        assertNoTranslationBadge(textPath);
-        assertNoTranslationBadge(eventPath);
-        activeFrame().find(statusSelector('noTranslation')).should('not.exist');
+        assertNoTranslationBadge();
         activeFrame().should('not.contain', 'Nothing to display');
     });
 });

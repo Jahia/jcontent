@@ -24,12 +24,13 @@ export const BULK_VALUE_MODES = {
 };
 
 export const HeldValuesQuery = gql`
-    query bulkHeldValues($paths: [String!]!, $property: String!) {
+    query bulkHeldValues($paths: [String!]!, $property: String!, $language: String!) {
         jcr(workspace: EDIT) {
             nodesByPath(paths: $paths) {
                 uuid
                 workspace
                 path
+                displayName(language: $language)
                 property(name: $property) {
                     values
                 }
@@ -57,15 +58,28 @@ export const finalValues = ({mode, held, chosen}) => {
 const sameValues = (a, b) => a.length === b.length && a.every((value, index) => value === b[index]);
 
 /**
- * The items to write and what each one ends up with. An item that would not change is left out,
- * so that it is not marked as modified for nothing.
+ * What a run does with each selected item, from the nodes read by HeldValuesQuery. An item that
+ * would not change is not written, so that it is not marked as modified for nothing: it is
+ * reported as unchanged.
+ *
+ * @returns {{toWrite: {path: string, name: (string|undefined), before: string[], values: string[]}[], unchanged: string[]}}
  */
-export const itemsToWrite = ({paths, held, mode, chosen}) => paths
-    .map(path => {
+export const planValues = ({paths, nodes, mode, chosen}) => {
+    const held = heldValues(nodes);
+    const names = new Map((nodes || []).map(node => [node.path, node.displayName]));
+    const toWrite = [];
+    const unchanged = [];
+    paths.forEach(path => {
         const before = held.get(path) || [];
-        return {path, before, values: finalValues({mode, held: before, chosen})};
-    })
-    .filter(item => !sameValues(item.before, item.values));
+        const values = finalValues({mode, held: before, chosen});
+        if (sameValues(before, values)) {
+            unchanged.push(path);
+        } else {
+            toWrite.push({path, ...(names.get(path) ? {name: names.get(path)} : {}), before, values});
+        }
+    });
+    return {toWrite, unchanged};
+};
 
 /** The `mutateNode` body for one item, for bulkMutate. Clearing the list deletes the property. */
 export const valueFieldItem = item => (index, field) => (item.values.length === 0 ? {

@@ -421,10 +421,24 @@
         "cancel": "Annuler",
         "apply": "Appliquer",
         "failed": "La modification n'a pas pu être enregistrée.",
+        "overLimit": "{{count}} éléments sont sélectionnés. Une action groupée modifie au plus {{max}} éléments à la fois : sélectionnez moins d'éléments.",
+        "progress": "{{done}} éléments traités sur {{total}}",
+        "stopping": "Arrêt après le lot en cours : {{done}} éléments traités sur {{total}}",
+        "stop": "Arrêter",
         "result": {
+          "summary": "{{saved}} modifiés, {{unchanged}} inchangés",
+          "title": "Résultat de l'action groupée",
           "saved": "{{count}} élément modifié",
           "saved_plural": "{{count}} éléments modifiés",
-          "partial": "{{saved}} modifiés, {{failed}} n'ont pas pu être modifiés"
+          "unchanged": "{{count}} élément inchangé : il avait déjà la valeur voulue",
+          "unchanged_plural": "{{count}} éléments inchangés : ils avaient déjà la valeur voulue",
+          "failed": "{{count}} élément n'a pas pu être modifié",
+          "failed_plural": "{{count}} éléments n'ont pas pu être modifiés",
+          "notProcessed": "{{count}} élément non traité : l'action a été arrêtée",
+          "notProcessed_plural": "{{count}} éléments non traités : l'action a été arrêtée",
+          "failedItems": "Éléments qui n'ont pas pu être modifiés",
+          "unknownReason": "Le serveur n'a pas donné de raison.",
+          "close": "Fermer"
         },
         "tag": {
           "action": "Ajouter des tags",

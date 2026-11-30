@@ -3,11 +3,10 @@ import PropTypes from 'prop-types';
 import {useTranslation} from 'react-i18next';
 import {useApolloClient, useQuery} from '@apollo/client';
 import {shallowEqual, useSelector} from 'react-redux';
-import {useNotifications} from '@jahia/react-material';
-import {Button, CheckboxItem, Dropdown, Input, Loader, Modal, ModalBody, ModalFooter, ModalHeader, Textarea, Typography} from '@jahia/moonstone';
-import {triggerRefetchAll} from '~/JContent/JContent.refetches';
+import {CheckboxItem, Dropdown, Input, Loader, Textarea, Typography} from '@jahia/moonstone';
+import {BulkDialog} from '../BulkDialog/BulkDialog';
+import {isOverBulkActionsLimit} from '../bulkLimit';
 import {bulkMutate} from '../bulkMutate';
-import {notifyBulkResult} from '../notifyBulkResult';
 import {BulkFieldsQuery, canSave, commonFields, EDITOR_KINDS, replaceValueItem} from '../bulkFields';
 import styles from '../BulkDialog.scss';
 
@@ -99,45 +98,38 @@ ValueEditor.propTypes = {
 export const BulkReplaceValueDialog = ({isOpen, paths, onClose}) => {
     const {t} = useTranslation('jcontent');
     const client = useApolloClient();
-    const notificationContext = useNotifications();
     const {language, uilang} = useSelector(state => ({language: state.language, uilang: state.uilang}), shallowEqual);
-    const {data, loading, error: loadError} = useQuery(BulkFieldsQuery, {variables: {paths, language: uilang}, fetchPolicy: 'network-only'});
+    const {data, loading, error: loadError} = useQuery(BulkFieldsQuery, {
+        variables: {paths, language: uilang},
+        fetchPolicy: 'network-only',
+        skip: isOverBulkActionsLimit(paths.length)
+    });
     const fields = useMemo(() => commonFields(data?.jcr?.nodesByPath), [data]);
 
     const [fieldKey, setFieldKey] = useState(null);
     const [value, setValue] = useState('');
     const [isClearing, setIsClearing] = useState(false);
-    const [isSaving, setIsSaving] = useState(false);
-    const [error, setError] = useState(null);
     const field = fields.find(candidate => candidate.key === fieldKey);
 
     const chooseField = key => {
         setFieldKey(key);
         setValue(initialValue(fields.find(candidate => candidate.key === key)));
         setIsClearing(false);
-        setError(null);
     };
 
-    const apply = async () => {
-        setIsSaving(true);
-        setError(null);
-        try {
-            const {saved, failed} = await bulkMutate({
-                client,
-                items: paths.map(path => ({path})),
-                buildItem: replaceValueItem({field, value, isClearing, language}),
-                sharedDeclarations: ['$property: String!', ...(isClearing ? [] : ['$type: JCRPropertyType!'])],
-                sharedVariables: {property: field.name, ...(isClearing ? {} : {type: field.requiredType})}
-            });
-            paths.forEach(path => client.cache.flushNodeEntryByPath(path));
-            triggerRefetchAll();
-            notifyBulkResult({notificationContext, t, saved, failed});
-            onClose();
-        } catch (e) {
-            setError(e?.message || t('jcontent:label.contentManager.bulkActions.failed'));
-        } finally {
-            setIsSaving(false);
-        }
+    const run = async ({signal, onProgress}) => {
+        const names = new Map((data?.jcr?.nodesByPath || []).map(node => [node.path, node.displayName]));
+        const result = await bulkMutate({
+            client,
+            items: paths.map(path => ({path, name: names.get(path)})),
+            buildItem: replaceValueItem({field, value, isClearing, language}),
+            sharedDeclarations: ['$property: String!', ...(isClearing ? [] : ['$type: JCRPropertyType!'])],
+            sharedVariables: {property: field.name, ...(isClearing ? {} : {type: field.requiredType})},
+            onProgress,
+            signal
+        });
+        paths.forEach(path => client.cache.flushNodeEntryByPath(path));
+        return result;
     };
 
     const renderBody = () => {
@@ -183,33 +175,22 @@ export const BulkReplaceValueDialog = ({isOpen, paths, onClose}) => {
                         )}
                     </div>
                 )}
-                {error && <Typography variant="caption" className={styles.error} data-sel-role="bulk-replace-error">{error}</Typography>}
             </>
         );
     };
 
     return (
-        <Modal isOpen={isOpen} size="medium" data-sel-role="bulk-replace-dialog" onOpenChange={open => !open && onClose()}>
-            <>
-                <ModalHeader title={t(`${prefix}.title`)}/>
-                <ModalBody>
-                    <Typography variant="caption">
-                        {t('jcontent:label.contentManager.bulkActions.count', {count: paths.length})}
-                    </Typography>
-                    {renderBody()}
-                </ModalBody>
-                <ModalFooter>
-                    <Button size="big" variant="ghost" label={t('jcontent:label.contentManager.bulkActions.cancel')} onClick={onClose}/>
-                    <Button size="big"
-                            color="accent"
-                            label={t('jcontent:label.contentManager.bulkActions.apply')}
-                            isDisabled={isSaving || !canSave({field, value, isClearing})}
-                            data-sel-role="bulk-replace-apply"
-                            onClick={apply}
-                    />
-                </ModalFooter>
-            </>
-        </Modal>
+        <BulkDialog isOpen={isOpen}
+                    title={t(`${prefix}.title`)}
+                    paths={paths}
+                    dialogRole="bulk-replace-dialog"
+                    rolePrefix="bulk-replace"
+                    isApplicable={canSave({field, value, isClearing})}
+                    run={run}
+                    onClose={onClose}
+        >
+            {renderBody()}
+        </BulkDialog>
     );
 };
 

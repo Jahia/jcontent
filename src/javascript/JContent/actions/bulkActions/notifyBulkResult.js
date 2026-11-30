@@ -1,13 +1,34 @@
+import {useContext} from 'react';
+import {useTranslation} from 'react-i18next';
+import {ComponentRendererContext} from '@jahia/ui-extender';
+import {useNotifications} from '@jahia/react-material';
+import {summarizeBulkResult} from './bulkResult';
+import {BulkResultDialog} from './BulkResultDialog/BulkResultDialog';
+
+const DIALOG_KEY = 'bulkResultDialog';
+
 /**
- * Tells the editor how many items a bulk action changed and how many it could not change.
- * Logs the reason of each failure in the browser console.
+ * Tells the editor what a bulk action did. A run where no item failed and none was left out gets a
+ * notification with the saved and unchanged counts; any other run opens a dialog that lists the
+ * failed items and the reason of each.
+ *
+ * @param {import('./bulkResult').BulkResult} result
  */
-export const notifyBulkResult = ({notificationContext, t, saved, failed}) => {
-    failed.forEach(failure => console.warn('[jcontent] bulk action failed on', failure.path, failure.message));
+export const notifyBulkResult = ({notificationContext, componentRenderer, t, result}) => {
+    const {saved, unchanged, isQuiet} = summarizeBulkResult(result);
 
-    const message = failed.length === 0 ?
-        t('jcontent:label.contentManager.bulkActions.result.saved', {count: saved.length}) :
-        t('jcontent:label.contentManager.bulkActions.result.partial', {saved: saved.length, failed: failed.length});
+    if (isQuiet) {
+        notificationContext.notify(t('jcontent:label.contentManager.bulkActions.result.summary', {saved, unchanged}), ['closeButton'], {autoHideDuration: 4000});
+        return;
+    }
 
-    notificationContext.notify(message, ['closeButton'], {autoHideDuration: failed.length === 0 ? 4000 : null});
+    componentRenderer.render(DIALOG_KEY, BulkResultDialog, {isOpen: true, result, onClose: () => componentRenderer.destroy(DIALOG_KEY)});
+};
+
+/** @returns {function(import('./bulkResult').BulkResult): void} notifyBulkResult, bound to the contexts of the component */
+export const useNotifyBulkResult = () => {
+    const {t} = useTranslation('jcontent');
+    const notificationContext = useNotifications();
+    const componentRenderer = useContext(ComponentRendererContext);
+    return result => notifyBulkResult({notificationContext, componentRenderer, t, result});
 };

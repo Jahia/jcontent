@@ -1,4 +1,4 @@
-import {BULK_VALUE_FIELDS, BULK_VALUE_MODES, canApplyValues, finalValues, heldValues, itemsToWrite, valueFieldItem} from './bulkTagCategorize';
+import {BULK_VALUE_FIELDS, BULK_VALUE_MODES, canApplyValues, finalValues, planValues, valueFieldItem} from './bulkTagCategorize';
 
 describe('finalValues', () => {
     it('should add without duplicates and keep the order', () => {
@@ -17,20 +17,28 @@ describe('finalValues', () => {
     });
 });
 
-describe('itemsToWrite', () => {
-    const held = heldValues([
-        {path: '/a', property: {values: ['sport']}},
-        {path: '/b', property: null}
-    ]);
+describe('planValues', () => {
+    const nodes = [
+        {path: '/a', displayName: 'Item A', property: {values: ['sport']}},
+        {path: '/b', displayName: 'Item B', property: null}
+    ];
 
-    it('should leave out an item that does not change', () => {
-        const items = itemsToWrite({paths: ['/a', '/b'], held, mode: BULK_VALUE_MODES.ADD, chosen: ['sport']});
-        expect(items).toEqual([{path: '/b', before: [], values: ['sport']}]);
+    it('should report an item that does not change as unchanged, and not write it', () => {
+        const plan = planValues({paths: ['/a', '/b'], nodes, mode: BULK_VALUE_MODES.ADD, chosen: ['sport']});
+        expect(plan.toWrite).toEqual([{path: '/b', name: 'Item B', before: [], values: ['sport']}]);
+        expect(plan.unchanged).toEqual(['/a']);
     });
 
     it('should write an item whose values are removed', () => {
-        const items = itemsToWrite({paths: ['/a', '/b'], held, mode: BULK_VALUE_MODES.REMOVE, chosen: ['sport']});
-        expect(items).toEqual([{path: '/a', before: ['sport'], values: []}]);
+        const plan = planValues({paths: ['/a', '/b'], nodes, mode: BULK_VALUE_MODES.REMOVE, chosen: ['sport']});
+        expect(plan.toWrite).toEqual([{path: '/a', name: 'Item A', before: ['sport'], values: []}]);
+        expect(plan.unchanged).toEqual(['/b']);
+    });
+
+    it('should account for every selected item', () => {
+        const plan = planValues({paths: ['/a', '/b', '/c'], nodes, mode: BULK_VALUE_MODES.REPLACE, chosen: ['sport']});
+        expect(plan.toWrite.map(item => item.path)).toEqual(['/b', '/c']);
+        expect(plan.unchanged).toEqual(['/a']);
     });
 });
 

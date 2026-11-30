@@ -4,6 +4,8 @@ export const BULK_BATCH_SIZE = 50;
 
 const aliasOf = index => `n${index}`;
 
+const failure = (item, error) => ({path: item.path, ...(item.name ? {name: item.name} : {}), reason: error?.message});
+
 /**
  * Builds one mutation document that changes every item of a batch.
  *
@@ -32,6 +34,8 @@ export const buildBulkDocument = ({items, buildItem, sharedDeclarations = []}) =
 /**
  * Maps the errors of a batch to the items they belong to.
  * An error without an item alias in its path is a failure of the whole batch.
+ *
+ * @returns {{path: string, name: (string|undefined), reason: string}[]} the failed items, see BulkResult
  */
 export const failedItems = (items, errors) => {
     if (!errors || errors.length === 0) {
@@ -45,7 +49,7 @@ export const failedItems = (items, errors) => {
         const targets = item ? [item] : items;
         targets.forEach(target => {
             if (!failed.has(target.path)) {
-                failed.set(target.path, {path: target.path, message: error?.message});
+                failed.set(target.path, failure(target, error));
             }
         });
     });
@@ -53,17 +57,40 @@ export const failedItems = (items, errors) => {
 };
 
 /**
+ * Reads something about many items, `batchSize` paths per request, one request after the other.
+ *
+ * @param {object} signal an optional AbortSignal: no request starts once it is aborted
+ * @returns {Promise<Array>} the nodes of every batch that was read, in the order of `paths`
+ */
+export const queryInBatches = async ({client, query, paths, variables = {}, signal, batchSize = BULK_BATCH_SIZE}) => {
+    const nodes = [];
+    for (let start = 0; start < paths.length && !signal?.aborted; start += batchSize) {
+        // eslint-disable-next-line no-await-in-loop
+        const {data} = await client.query({query, variables: {...variables, paths: paths.slice(start, start + batchSize)}, fetchPolicy: 'network-only'});
+        nodes.push(...(data?.jcr?.nodesByPath || []));
+    }
+
+    return nodes;
+};
+
+/**
  * Saves one change on many items, in batches of `batchSize` aliased `mutateNode` calls.
  * Continues after a failed item or a failed batch.
  *
- * @returns {Promise<{saved: string[], failed: {path: string, message: string}[]}>}
+ * @param {Array} items the items to change, each with a `path` and, for the report, an optional `name`
+ * @param {function} onProgress called before the first batch and after each batch with `{done, total}`, in items
+ * @param {object} signal an optional AbortSignal. Aborting never interrupts a running batch: it stops the run
+ *        before the next batch starts, and the items of the batches that did not start are `notProcessed`.
+ * @returns {Promise<{saved: string[], failed: {path: string, name: (string|undefined), reason: string}[], notProcessed: string[]}>}
  */
-export const bulkMutate = async ({client, items, buildItem, sharedDeclarations = [], sharedVariables = {}, batchSize = BULK_BATCH_SIZE}) => {
+export const bulkMutate = async ({client, items, buildItem, sharedDeclarations = [], sharedVariables = {}, batchSize = BULK_BATCH_SIZE, onProgress, signal}) => {
     const saved = [];
     const failed = [];
+    let done = 0;
+    onProgress?.({done, total: items.length});
 
-    for (let start = 0; start < items.length; start += batchSize) {
-        const batch = items.slice(start, start + batchSize);
+    for (; done < items.length && !signal?.aborted; done += batchSize) {
+        const batch = items.slice(done, done + batchSize);
         const {document, variables} = buildBulkDocument({items: batch, buildItem, sharedDeclarations});
         let batchFailures;
         try {
@@ -71,13 +98,14 @@ export const bulkMutate = async ({client, items, buildItem, sharedDeclarations =
             const result = await client.mutate({mutation: document, variables: {...sharedVariables, ...variables}, errorPolicy: 'all'});
             batchFailures = failedItems(batch, result?.errors);
         } catch (error) {
-            batchFailures = batch.map(item => ({path: item.path, message: error?.message}));
+            batchFailures = batch.map(item => failure(item, error));
         }
 
-        const failedPaths = new Set(batchFailures.map(failure => failure.path));
+        const failedPaths = new Set(batchFailures.map(({path}) => path));
         failed.push(...batchFailures);
         saved.push(...batch.map(item => item.path).filter(path => !failedPaths.has(path)));
+        onProgress?.({done: Math.min(done + batchSize, items.length), total: items.length});
     }
 
-    return {saved, failed};
+    return {saved, failed, notProcessed: items.slice(done).map(item => item.path)};
 };

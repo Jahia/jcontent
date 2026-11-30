@@ -425,10 +425,24 @@
         "cancel": "Cancel",
         "apply": "Apply",
         "failed": "The change could not be saved.",
+        "overLimit": "{{count}} items are selected. A bulk action changes at most {{max}} items at a time: select fewer items.",
+        "progress": "{{done}} of {{total}} items processed",
+        "stopping": "Stopping after the current batch: {{done}} of {{total}} items processed",
+        "stop": "Stop",
         "result": {
+          "summary": "{{saved}} changed, {{unchanged}} unchanged",
+          "title": "Result of the bulk action",
           "saved": "{{count}} item changed",
           "saved_plural": "{{count}} items changed",
-          "partial": "{{saved}} changed, {{failed}} could not be changed"
+          "unchanged": "{{count}} item unchanged: it already had the wanted value",
+          "unchanged_plural": "{{count}} items unchanged: they already had the wanted value",
+          "failed": "{{count}} item could not be changed",
+          "failed_plural": "{{count}} items could not be changed",
+          "notProcessed": "{{count}} item not processed: the action was stopped",
+          "notProcessed_plural": "{{count}} items not processed: the action was stopped",
+          "failedItems": "Items that could not be changed",
+          "unknownReason": "The server gave no reason.",
+          "close": "Close"
         },
         "tag": {
           "action": "Tag",

@@ -7,6 +7,7 @@ export const BulkFieldsQuery = gql`
                 uuid
                 workspace
                 path
+                displayName(language: $language)
                 primaryNodeType {
                     name
                     properties {

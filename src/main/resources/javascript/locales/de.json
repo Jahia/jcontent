@@ -421,10 +421,24 @@
         "cancel": "Abbrechen",
         "apply": "Anwenden",
         "failed": "Die Änderung konnte nicht gespeichert werden.",
+        "overLimit": "{{count}} Elemente sind ausgewählt. Eine Massenaktion ändert höchstens {{max}} Elemente auf einmal: Wählen Sie weniger Elemente aus.",
+        "progress": "{{done}} von {{total}} Elementen verarbeitet",
+        "stopping": "Stopp nach dem laufenden Stapel: {{done}} von {{total}} Elementen verarbeitet",
+        "stop": "Stoppen",
         "result": {
+          "summary": "{{saved}} geändert, {{unchanged}} unverändert",
+          "title": "Ergebnis der Massenaktion",
           "saved": "{{count}} Element geändert",
           "saved_plural": "{{count}} Elemente geändert",
-          "partial": "{{saved}} geändert, {{failed}} konnten nicht geändert werden"
+          "unchanged": "{{count}} Element unverändert: Es hatte bereits den gewünschten Wert",
+          "unchanged_plural": "{{count}} Elemente unverändert: Sie hatten bereits den gewünschten Wert",
+          "failed": "{{count}} Element konnte nicht geändert werden",
+          "failed_plural": "{{count}} Elemente konnten nicht geändert werden",
+          "notProcessed": "{{count}} Element nicht verarbeitet: Die Aktion wurde gestoppt",
+          "notProcessed_plural": "{{count}} Elemente nicht verarbeitet: Die Aktion wurde gestoppt",
+          "failedItems": "Elemente, die nicht geändert werden konnten",
+          "unknownReason": "Der Server hat keinen Grund angegeben.",
+          "close": "Schließen"
         },
         "tag": {
           "action": "Verschlagworten",

@@ -6,6 +6,9 @@ export {ContentTypeSelector} from '../JContent/ContentRoute/ContentLayout/Conten
 export {default as ViewModeSelector} from '../JContent/ContentRoute/ToolBar/ViewModeSelector';
 export {default as FileModeSelector} from '../JContent/ContentRoute/ToolBar/FileModeSelector';
 export {BulkActionsMenu, BULK_ACTIONS_MENU, BULK_ACTIONS_TARGET} from '../JContent/ContentRoute/ToolBar/SelectionActionsBar/BulkActionsMenu';
+export {bulkMutate} from '../JContent/actions/bulkActions/bulkBatches';
+export {getBulkActionsMaxItems, isOverBulkActionsLimit} from '../JContent/actions/bulkActions/bulkLimit';
+export {useNotifyBulkResult} from '../JContent/actions/bulkActions/notifyBulkResult';
 export {default as UploadTransformComponent} from '../JContent/ContentRoute/ContentLayout/UploadTransformComponent';
 export {ContentEmptyDropZone} from '../JContent/ContentRoute/ContentLayout/ContentTable/ContentEmptyDropZone';
 export {default as FilesGridEmptyDropZone} from '../JContent/ContentRoute/ContentLayout/FilesGrid/FilesGridEmptyDropZone';

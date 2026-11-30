@@ -106,6 +106,86 @@ tableConfig: {bulkActionsTarget: ['bulkActions', 'myModuleBulkActions']}
 
 The component of an entry decides if the entry is visible for the selection, as for any other jContent action. The button of the menu is hidden when no entry is visible.
 
+## Report the result, respect the limit
+
+Every bulk write of jContent reports its result the same way and refuses a selection that is too large. Use the same helpers in your entry.
+
+```jsx
+import {bulkMutate, getBulkActionsMaxItems, isOverBulkActionsLimit, useNotifyBulkResult} from '@jahia/jcontent';
+```
+
+| Name | Use |
+|---|---|
+| `useNotifyBulkResult()` | Hook. Returns `notify(result)`, which reports a result to the editor. |
+| `getBulkActionsMaxItems()` | The most items one run changes. |
+| `isOverBulkActionsLimit(count)` | `true` when a selection of `count` items is over that limit. |
+| `bulkMutate(options)` | Runs one `mutateNode` change on many items, 50 items per request, and resolves with a result. |
+
+### The result
+
+A result is plain data. Your code, or your server, can build it.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `saved` | `string[]` or `number` | Paths, or count, of the changed items. |
+| `unchanged` | `string[]` or `number` | Optional. Items left alone because they already were in the wanted state. |
+| `ignored` | `{path, name, reason}[]` | Optional. Items left alone because they are locked. The report lists them and explains why. |
+| `failed` | `{path, name, reason}[]` | Optional. Items that could not be changed. `name` is the display name; the report shows `path` without it. `reason` is the message of the server. |
+| `notProcessed` | `string[]` or `number` | Optional. Items that were not attempted because the run was stopped. |
+
+`notify(result)` shows a notification with the saved and unchanged counts when no item was ignored, none failed and none was left out. Otherwise it opens a dialog with the counts, the list of the ignored items and the list of the failed items, each with its reason.
+
+### The limit
+
+The limit is 1000 items. To change it, set `bulkActionsMaxItems` in the `org.jahia.modules.jcontent` configuration.
+
+Check the limit before the editor can start the run. Do not start a run that is over the limit: show the count and the limit instead.
+
+### Example
+
+```jsx
+const MyBulkDialog = ({paths, onClose}) => {
+    const client = useApolloClient();
+    const notify = useNotifyBulkResult();
+    const controller = useRef(new AbortController());
+    const [progress, setProgress] = useState(null);
+
+    if (isOverBulkActionsLimit(paths.length)) {
+        return <TooManyItems count={paths.length} max={getBulkActionsMaxItems()} onClose={onClose}/>;
+    }
+
+    const apply = async () => {
+        const result = await bulkMutate({
+            client,
+            items: paths.map(path => ({path})),
+            buildItem: (item, index) => ({
+                declarations: [`$value${index}: String!`],
+                variables: {[`value${index}`]: 'new value'},
+                selection: `mutateProperty(name: "myProperty") { setValue(value: $value${index}) }`
+            }),
+            onProgress: setProgress,
+            signal: controller.current.signal
+        });
+        onClose();
+        notify(result);
+    };
+
+    // Render the form, the progress ({done, total}) and a button that calls controller.current.abort()
+};
+```
+
+`bulkMutate` options:
+
+| Option | Effect |
+|---|---|
+| `items` | The items to change. Each has a `path`, and an optional `name` that the report shows for a failed item. |
+| `buildItem` | `(item, index) => ({declarations, variables, selection})`. `selection` is the body of the `mutateNode` of the item. Suffix its variables with `index`. |
+| `sharedDeclarations`, `sharedVariables` | Variables that every item uses. |
+| `onProgress` | Called with `{done, total}`, in items, before the first request and after each request. |
+| `signal` | An `AbortSignal`. Aborting does not interrupt a request: the run stops before the next request, and the remaining items are `notProcessed`. |
+
+The result of `bulkMutate` has `saved`, `failed` and `notProcessed`. Add `unchanged` yourself if your entry skips items.
+
 ## Order of the entries
 
 The priority in `targets` sets the order: `'bulkActions:10'` comes before `'bulkActions:20'`.

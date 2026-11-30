@@ -44,6 +44,16 @@ describe('BulkActionsMenu', () => {
         expect(filter({key: 'bulkCategorize'})).toBe(false);
     });
 
+    it('should render nothing when no action key is listed', () => {
+        expect(shallow(<BulkActionsMenu paths={['/sites/test/a']} actionKeys={[]}/>).find('DisplayAction').length).toEqual(0);
+        expect(shallow(<BulkActionsMenu paths={['/sites/test/a']} actionKeys={[]} menuFilter={() => true}/>).find('DisplayAction').length).toEqual(0);
+    });
+
+    it('should list every action of the target when the action keys are omitted', () => {
+        const props = shallow(<BulkActionsMenu paths={['/sites/test/a']} actionKeys={undefined}/>).find('DisplayAction').props();
+        expect(props.menuFilter).toBeUndefined();
+    });
+
     it('should combine the listed action keys with a filter', () => {
         const filter = shallow(
             <BulkActionsMenu paths={['/sites/test/a']} actionKeys={['bulkTag', 'bulkExport']} menuFilter={action => action.key !== 'bulkExport'}/>

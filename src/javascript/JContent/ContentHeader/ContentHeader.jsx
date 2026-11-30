@@ -20,6 +20,7 @@ import {NarrowHeaderActions} from './NarrowHeaderActions';
 import {batchActions} from 'redux-batched-actions';
 import {contentStatusFragment} from '../ContentRoute/ContentStatuses/ContentStatuses.gql-queries';
 import {ContentStatusSelector} from '~/JContent/ContentRoute/ToolBar/ContentStatusSelector';
+import {getBulkActionsConfig, isSearchMode} from './ContentHeader.utils';
 
 const NARROW_HEADER_WIDTH = 750;
 
@@ -85,14 +86,13 @@ const ContentHeader = () => {
     const width = useContext(ResizeContext);
     const narrow = width !== 0 && width <= NARROW_HEADER_WIDTH;
 
-    const inSearchMode = JContentConstants.mode.SEARCH === mode || JContentConstants.mode.SQL2SEARCH === mode;
+    const inSearchMode = isSearchMode(mode);
 
     const tableConfig = registry.get('accordionItem', mode)?.tableConfig;
     const viewSelector = tableConfig?.viewSelector;
     const sortSelector = tableConfig?.sortSelector;
     const showStatus = tableConfig?.header?.showStatus !== false;
-    const bulkActionsTarget = tableConfig?.bulkActionsTarget;
-    const bulkActionKeys = tableConfig?.bulkActionKeys;
+    const {bulkActionsTarget, bulkActionKeys} = getBulkActionsConfig(mode, preSearchModeMemo);
     const isTableView = viewMode === JContentConstants.tableView.viewMode.FLAT || viewMode === JContentConstants.tableView.viewMode.STRUCTURED;
 
     const {loading, node} = useNodeInfo({path, language, displayLanguage}, {

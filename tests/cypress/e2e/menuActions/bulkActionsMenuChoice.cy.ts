@@ -47,4 +47,14 @@ describe('Bulk actions menu: choice of entries', () => {
         openBulkMenu().shouldHaveItem('Test bulk action');
         cy.get('li[data-sel-role="otherTestBulkAction"]').should('not.exist');
     });
+
+    it('keeps the choice of the accordion in the results of a search started from it', () => {
+        const jcontent = JContent.visit(siteKey, 'en', 'tableconfig-test/contents').switchToListMode();
+        jcontent.getBasicSearch().openSearch().reset().searchTerm('choice').executeSearch().verifyResults(['choice']);
+        cy.url().should('contain', '/search');
+        jcontent.getTable().selectRowByName('choice-text');
+
+        openBulkMenu().shouldHaveItem('Test bulk action');
+        cy.get('li[data-sel-role="otherTestBulkAction"]').should('not.exist');
+    });
 });

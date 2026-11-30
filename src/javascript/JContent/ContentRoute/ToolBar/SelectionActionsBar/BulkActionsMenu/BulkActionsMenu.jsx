@@ -10,6 +10,7 @@ const DEFAULT_BUTTON_PROPS = {size: 'default', variant: 'ghost'};
 
 /**
  * The "Bulk" menu of a selection: one button opening the actions registered in a target.
+ * See BulkActionsMenu.md.
  *
  * Any prop other than the ones documented below is handed to every entry of the menu, on top of
  * `path` (one item selected) or `paths` (several).
@@ -25,7 +26,7 @@ export const BulkActionsMenu = ({paths = [], menuTarget = BULK_ACTIONS_TARGET, a
         return action => actionKeys.includes(action.key) && (!menuFilter || menuFilter(action));
     }, [actionKeys, menuFilter]);
 
-    if (paths.length === 0) {
+    if (paths.length === 0 || actionKeys?.length === 0) {
         return null;
     }
 
@@ -49,7 +50,7 @@ BulkActionsMenu.propTypes = {
     paths: PropTypes.arrayOf(PropTypes.string),
     /** Registry target(s) the entries of the menu are read from */
     menuTarget: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
-    /** Keys of the registered actions to show; all of the target's actions when omitted */
+    /** Keys of the registered actions to show; all of the target's actions when omitted, no menu when empty */
     actionKeys: PropTypes.arrayOf(PropTypes.string),
     /** Keeps only the registered actions it returns true for */
     menuFilter: PropTypes.func,

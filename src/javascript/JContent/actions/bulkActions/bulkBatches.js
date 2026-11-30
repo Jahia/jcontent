@@ -109,3 +109,66 @@ export const bulkMutate = async ({client, items, buildItem, sharedDeclarations =
 
     return {saved, failed, notProcessed: items.slice(done).map(item => item.path)};
 };
+
+const BULK_RESULT_FIELDS = 'saved unchanged failed { path name message code }';
+const BULK_LOCKED_CODE = 'LOCKED';
+
+/**
+ * The document of a bulk mutation of jContent, for bulkRunOnServer.
+ *
+ * @param {string} field the name of the mutation, e.g. 'bulkTag'
+ * @param {object} argumentTypes the type of each argument but `items`, e.g. {tags: '[String]!'}
+ */
+export const bulkServerMutation = (field, argumentTypes) => {
+    const names = Object.keys(argumentTypes);
+    const declarations = ['$items: [String]!', ...names.map(name => `$${name}: ${argumentTypes[name]}`)];
+    const passed = ['items: $items', ...names.map(name => `${name}: $${name}`)];
+    return parse(`mutation ${field}(${declarations.join(', ')}) { jcontent { ${field}(${passed.join(', ')}) { ${BULK_RESULT_FIELDS} } } }`);
+};
+
+/**
+ * Runs a bulk mutation of jContent on many items, `batchSize` items per request, one request after
+ * the other. The server checks, changes and saves each item on its own. Continues after a failed batch.
+ *
+ * @param {object} mutation a document of bulkServerMutation
+ * @param {string} field the name of the mutation
+ * @param {string[]} paths the items to change
+ * @param {object} variables the arguments of the mutation but `items`
+ * @param {function} onProgress called before the first batch and after each batch with `{done, total}`, in items
+ * @param {object} signal an optional AbortSignal. Aborting never interrupts a running batch: it stops the run
+ *        before the next batch starts, and the items of the batches that did not start are `notProcessed`.
+ * @returns {Promise<{saved: string[], unchanged: string[], ignored: {path: string, name: (string|undefined), reason: string}[], failed: {path: string, name: (string|undefined), reason: string, code: (string|undefined)}[], notProcessed: string[]}>}
+ *          `ignored` holds the locked items: the server leaves them alone
+ */
+export const bulkRunOnServer = async ({client, mutation, field, paths, variables = {}, batchSize = BULK_BATCH_SIZE, onProgress, signal}) => {
+    const saved = [];
+    const unchanged = [];
+    const ignored = [];
+    const failed = [];
+    let done = 0;
+    onProgress?.({done, total: paths.length});
+
+    for (; done < paths.length && !signal?.aborted; done += batchSize) {
+        const batch = paths.slice(done, done + batchSize);
+        try {
+            // eslint-disable-next-line no-await-in-loop
+            const {data} = await client.mutate({mutation, variables: {...variables, items: batch}});
+            const result = data?.jcontent?.[field];
+            if (!result) {
+                throw new Error();
+            }
+
+            saved.push(...result.saved);
+            unchanged.push(...result.unchanged);
+            result.failed.forEach(({path, name, message, code}) => (code === BULK_LOCKED_CODE ?
+                ignored.push({path, ...(name ? {name} : {}), reason: message}) :
+                failed.push({path, ...(name ? {name} : {}), reason: message, code})));
+        } catch (error) {
+            failed.push(...batch.map(path => failure({path}, error)));
+        }
+
+        onProgress?.({done: Math.min(done + batchSize, paths.length), total: paths.length});
+    }
+
+    return {saved, unchanged, ignored, failed, notProcessed: paths.slice(done)};
+};

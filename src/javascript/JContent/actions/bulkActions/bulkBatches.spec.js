@@ -1,5 +1,5 @@
 import {print} from 'graphql';
-import {buildBulkDocument, bulkMutate, failedItems, queryInBatches} from './bulkMutate';
+import {buildBulkDocument, bulkMutate, bulkRunOnServer, bulkServerMutation, failedItems, queryInBatches} from './bulkBatches';
 
 const items = count => Array.from({length: count}, (_, index) => ({path: `/sites/test/contents/item${index}`}));
 
@@ -150,5 +150,83 @@ describe('queryInBatches', () => {
         const nodes = await queryInBatches({client, query: 'QUERY', paths, batchSize: 2, signal: controller.signal});
         expect(client.query).toHaveBeenCalledTimes(1);
         expect(nodes.length).toEqual(2);
+    });
+});
+
+describe('bulkServerMutation', () => {
+    it('should pass the items and every argument, and read the whole result', () => {
+        const printed = print(bulkServerMutation('bulkTag', {tags: '[String]!', language: 'String'})).replace(/\s+/g, ' ');
+        expect(printed).toContain('mutation bulkTag($items: [String]!, $tags: [String]!, $language: String)');
+        expect(printed).toContain('jcontent { bulkTag(items: $items, tags: $tags, language: $language) { saved unchanged failed { path name message code } } }');
+    });
+});
+
+describe('bulkRunOnServer', () => {
+    const paths = items(3).map(item => item.path);
+    const mutation = bulkServerMutation('bulkTag', {tags: '[String]!'});
+    const answer = result => ({data: {jcontent: {bulkTag: {saved: [], unchanged: [], failed: [], ...result}}}});
+    const run = (client, options = {}) => bulkRunOnServer({client, mutation, field: 'bulkTag', paths, variables: {tags: ['a']}, batchSize: 2, ...options});
+
+    it('should send one request per batch and merge what the server did with each item', async () => {
+        const client = {
+            mutate: jest.fn()
+                .mockResolvedValueOnce(answer({saved: [paths[0]], failed: [{path: paths[1], name: 'Item 1', message: 'The item is locked.', code: 'LOCKED'}]}))
+                .mockResolvedValueOnce(answer({unchanged: [paths[2]]}))
+        };
+        const result = await run(client);
+        expect(client.mutate.mock.calls.map(([options]) => options.variables)).toEqual([
+            {tags: ['a'], items: [paths[0], paths[1]]},
+            {tags: ['a'], items: [paths[2]]}
+        ]);
+        expect(result).toEqual({
+            saved: [paths[0]],
+            unchanged: [paths[2]],
+            ignored: [{path: paths[1], name: 'Item 1', reason: 'The item is locked.'}],
+            failed: [],
+            notProcessed: []
+        });
+    });
+
+    it('should ignore the locked items and fail the others the server refused', async () => {
+        const client = {
+            mutate: jest.fn().mockResolvedValue(answer({failed: [
+                {path: paths[0], name: null, message: 'The item is locked.', code: 'LOCKED'},
+                {path: paths[1], name: 'Item 1', message: 'Not allowed.', code: 'ACCESS_DENIED'}
+            ]}))
+        };
+        const result = await run(client, {batchSize: 3});
+        expect(result.ignored).toEqual([{path: paths[0], reason: 'The item is locked.'}]);
+        expect(result.failed).toEqual([{path: paths[1], name: 'Item 1', reason: 'Not allowed.', code: 'ACCESS_DENIED'}]);
+    });
+
+    it('should report the progress before the first batch and after each batch', async () => {
+        const onProgress = jest.fn();
+        await run({mutate: jest.fn().mockResolvedValue(answer({}))}, {onProgress});
+        expect(onProgress.mock.calls.map(([progress]) => progress)).toEqual([{done: 0, total: 3}, {done: 2, total: 3}, {done: 3, total: 3}]);
+    });
+
+    it('should stop before the next batch when cancelled and report the items it did not process', async () => {
+        const controller = new AbortController();
+        const client = {
+            mutate: jest.fn().mockImplementation(() => {
+                controller.abort();
+                return Promise.resolve(answer({saved: [paths[0], paths[1]]}));
+            })
+        };
+        const result = await run(client, {signal: controller.signal});
+        expect(client.mutate).toHaveBeenCalledTimes(1);
+        expect(result.saved).toEqual([paths[0], paths[1]]);
+        expect(result.notProcessed).toEqual([paths[2]]);
+    });
+
+    it('should fail the items of a batch that throws or has no result, and continue', async () => {
+        const client = {
+            mutate: jest.fn()
+                .mockRejectedValueOnce(new Error('network'))
+                .mockResolvedValueOnce({data: {jcontent: null}})
+        };
+        const result = await run(client);
+        expect(result.failed).toEqual([{path: paths[0], reason: 'network'}, {path: paths[1], reason: 'network'}, {path: paths[2], reason: ''}]);
+        expect(result.saved).toEqual([]);
     });
 });

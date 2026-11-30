@@ -1,6 +1,5 @@
 import React from 'react';
 import {act} from 'react-dom/test-utils';
-import {print} from 'graphql';
 import {mount} from '@jahia/test-framework';
 import {BulkReplaceValueDialog} from './BulkReplaceValueDialog';
 
@@ -116,12 +115,14 @@ const click = async (wrapper, name, index = 0) => {
 const chooseField = (wrapper, index, key) => change(wrapper, 'bulk-replace-field', index, null, {value: key});
 const type = (wrapper, index, value) => change(wrapper, 'bulk-replace-value', index, {target: {value}});
 
+const answer = result => ({data: {jcontent: {bulkSetProperties: {saved: [], unchanged: [], failed: [], ...result}}}});
+
 describe('BulkReplaceValueDialog', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockSiteLanguages.mockReturnValue([{language: 'en', activeInEdit: true, localizedDisplayName: 'English'}]);
         mockClient.query.mockImplementation(({variables}) => Promise.resolve({data: {jcr: {nodesByPath: variables.paths.map(nodeOf)}}}));
-        mockClient.mutate.mockResolvedValue({});
+        mockClient.mutate.mockImplementation(({variables}) => Promise.resolve(answer({saved: variables.items})));
     });
 
     afterEach(() => {
@@ -167,7 +168,7 @@ describe('BulkReplaceValueDialog', () => {
         expect(role(wrapper, 'bulk-replace-add-field').props().disabled).toBe(true);
     });
 
-    it('should write the fields of every row with one mutation per item, and leave out a row without field', async () => {
+    it('should send the fields of every row in one request, and leave out a row without field', async () => {
         const wrapper = await render();
         chooseField(wrapper, 0, 'author');
         type(wrapper, 0, 'Jane');
@@ -179,12 +180,12 @@ describe('BulkReplaceValueDialog', () => {
         await click(wrapper, 'bulk-replace-apply');
 
         expect(mockClient.mutate).toHaveBeenCalledTimes(1);
-        const {mutation, variables} = mockClient.mutate.mock.calls[0][0];
-        const printed = print(mutation);
-        expect(printed.match(/mutateNode/g)).toHaveLength(2);
-        expect(printed.match(/mutateProperty/g)).toHaveLength(4);
-        expect(variables).toMatchObject({propertyF0: 'author', valueF0: 'Jane', propertyF1: 'teaser', valueF1: 'Hello', languageF1L0: 'en'});
-        expect(mockNotify).toHaveBeenCalledWith({saved: pathsOf(2), failed: [], notProcessed: [], unchanged: []});
+        expect(mockClient.mutate.mock.calls[0][0].variables).toEqual({
+            items: pathsOf(2),
+            language: 'en',
+            changes: [{name: 'author', values: ['Jane']}, {name: 'teaser', values: ['Hello']}]
+        });
+        expect(mockNotify).toHaveBeenCalledWith({saved: pathsOf(2), ignored: [], failed: [], notProcessed: [], unchanged: []});
     });
 
     it('should let the editor choose the languages of a translated field when the site has several', async () => {
@@ -212,19 +213,16 @@ describe('BulkReplaceValueDialog', () => {
         change(wrapper, 'bulk-replace-languages', 0, null, {value: 'fr'});
         change(wrapper, 'bulk-replace-languages', 0, null, {value: 'en'});
         await click(wrapper, 'bulk-replace-apply');
-        const {mutation, variables} = mockClient.mutate.mock.calls[0][0];
-        expect(print(mutation).match(/setValue\(/g)).toHaveLength(4);
-        expect(variables).toMatchObject({languageF0L0: 'fr', languageF0L1: 'en'});
+        expect(mockClient.mutate.mock.calls[0][0].variables.changes).toEqual([{name: 'teaser', languages: ['fr', 'en'], values: ['Hello']}]);
     });
 
-    it('should add values to the ones each item holds, and report the item that holds them all as unchanged', async () => {
+    it('should ask the server to add the values, and report the item that holds them all as unchanged', async () => {
         const keywords = definition('keywords', {multiple: true});
         const paths = pathsOf(2);
-        mockClient.query.mockImplementation(({query, variables}) => Promise.resolve({data: {jcr: {nodesByPath: variables.paths.map(path => (
-            print(query).includes('bulkHeldValues') ?
-                {path, heldF0L0: {values: path === paths[0] ? ['red, dark'] : ['blue', 'red']}} :
-                {...nodeOf(path), primaryNodeType: {name: 'jnt:news', properties: [keywords]}}
+        mockClient.query.mockImplementation(({variables}) => Promise.resolve({data: {jcr: {nodesByPath: variables.paths.map(path => (
+            {...nodeOf(path), primaryNodeType: {name: 'jnt:news', properties: [keywords]}}
         ))}}}));
+        mockClient.mutate.mockResolvedValue(answer({saved: [paths[0]], unchanged: [paths[1]]}));
         const wrapper = await render(paths);
         chooseField(wrapper, 0, 'keywords');
         change(wrapper, 'bulk-replace-values', 0, {target: {value: 'red\nblue\n'}});
@@ -232,13 +230,10 @@ describe('BulkReplaceValueDialog', () => {
         change(wrapper, 'bulk-replace-mode', 0, null, 'append');
         await click(wrapper, 'bulk-replace-apply');
 
-        expect(mockClient.query).toHaveBeenCalledTimes(2);
-        expect(mockClient.query.mock.calls[1][0].variables).toEqual({nameF0L0: 'keywords', paths});
+        expect(mockClient.query).toHaveBeenCalledTimes(1);
         expect(mockClient.mutate).toHaveBeenCalledTimes(1);
-        const {mutation, variables} = mockClient.mutate.mock.calls[0][0];
-        expect(print(mutation).match(/mutateNode/g)).toHaveLength(1);
-        expect(variables).toMatchObject({path0: paths[0], valuesN0F0L0: ['red, dark', 'red', 'blue']});
-        expect(mockNotify).toHaveBeenCalledWith({saved: [paths[0]], failed: [], notProcessed: [], unchanged: [paths[1]]});
+        expect(mockClient.mutate.mock.calls[0][0].variables.changes).toEqual([{name: 'keywords', values: ['red', 'blue'], mode: 'APPEND'}]);
+        expect(mockNotify).toHaveBeenCalledWith({saved: [paths[0]], ignored: [], failed: [], notProcessed: [], unchanged: [paths[1]]});
     });
 
     it('should open the picker of a reference field in place of the dialog, and keep the chosen content', async () => {
@@ -257,7 +252,7 @@ describe('BulkReplaceValueDialog', () => {
         expect(role(wrapper, 'bulk-replace-reference').text()).toEqual('A picture');
 
         await click(wrapper, 'bulk-replace-apply');
-        expect(mockClient.mutate.mock.calls[0][0].variables).toMatchObject({propertyF0: 'image', typeF0: 'WEAKREFERENCE', valueF0: 'uuid-1'});
+        expect(mockClient.mutate.mock.calls[0][0].variables.changes).toEqual([{name: 'image', values: ['uuid-1']}]);
     });
 
     it('should give the dialog back when the picker is closed without a choice', async () => {
@@ -279,7 +274,7 @@ describe('BulkReplaceValueDialog', () => {
 
     it('should open the publication of the saved items only, when asked', async () => {
         window.authoringApi = {openPublicationWorkflow: jest.fn()};
-        mockClient.mutate.mockResolvedValue({errors: [{path: ['jcr', 'n1'], message: 'locked'}]});
+        mockClient.mutate.mockResolvedValue(answer({saved: [pathsOf(2)[0]], failed: [{path: pathsOf(2)[1], message: 'locked', code: 'LOCKED'}]}));
         const wrapper = await render();
         chooseField(wrapper, 0, 'author');
         type(wrapper, 0, 'Jane');

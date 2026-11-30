@@ -12,18 +12,15 @@ import {ContentEditorContext} from '~/ContentEditor/contexts/ContentEditor';
 import {mergeDeep} from '~/JContent/JContent.utils';
 import {BulkDialog} from '../BulkDialog/BulkDialog';
 import {isOverBulkActionsLimit} from '../bulkLimit';
-import {bulkMutate, queryInBatches} from '../bulkMutate';
+import {bulkRunOnServer, queryInBatches} from '../bulkBatches';
 import {
-    appendTargets,
     availableFields,
     BulkFieldsQuery,
     canSaveAll,
-    changesMutation,
+    changesRun,
     commonFields,
     DEFAULT_PICKER,
-    heldValuesQuery,
     initialValue,
-    planChanges,
     referencePicker,
     VALUE_MODES
 } from '../bulkFields';
@@ -107,26 +104,9 @@ export const BulkReplaceValueDialog = ({isOpen, paths, onClose}) => {
     };
 
     const run = async ({signal, onProgress}) => {
-        const targets = appendTargets({changes, language});
-        let held = [];
-        if (targets.length > 0) {
-            held = await queryInBatches({client, ...heldValuesQuery(targets), paths, signal});
-            if (signal.aborted) {
-                return {saved: [], unchanged: [], failed: [], notProcessed: paths};
-            }
-        }
-
-        const names = new Map(nodes.map(node => [node.path, node.displayName]));
-        const {toWrite, unchanged} = planChanges({paths, names, nodes: held, changes, language});
-        const result = await bulkMutate({
-            client,
-            items: toWrite,
-            ...changesMutation({changes, language}),
-            onProgress: ({done}) => onProgress({done: unchanged.length + done, total: paths.length}),
-            signal
-        });
-        toWrite.forEach(item => client.cache.flushNodeEntryByPath(item.path));
-        return {...result, unchanged};
+        const result = await bulkRunOnServer({client, ...changesRun({changes, language}), paths, onProgress, signal});
+        result.saved.forEach(path => client.cache.flushNodeEntryByPath(path));
+        return result;
     };
 
     // The publication goes through the dialog of jContent, with its workflow and its permissions.
@@ -171,8 +151,10 @@ export const BulkReplaceValueDialog = ({isOpen, paths, onClose}) => {
                                 isDisabled={rows.length >= fields.length}
                                 data-sel-role="bulk-replace-add-field"
                                 onClick={() => {
-                                    setRows(current => [...current, newRow(nextId.current)]);
+                                    // Read now: React may run the updater after the increment.
+                                    const id = nextId.current;
                                     nextId.current += 1;
+                                    setRows(current => [...current, newRow(id)]);
                                 }}
                         />
                     </div>

@@ -8,8 +8,8 @@ import {Tag} from '~/ContentEditor/SelectorTypes/Tag';
 import {Category} from '~/ContentEditor/SelectorTypes/Category';
 import {ContentEditorContext} from '~/ContentEditor/contexts/ContentEditor';
 import {BulkDialog} from '../BulkDialog/BulkDialog';
-import {bulkMutate, queryInBatches} from '../bulkMutate';
-import {BULK_VALUE_FIELDS, BULK_VALUE_MODES, canApplyValues, HeldValuesQuery, planValues, valueFieldItem} from '../bulkTagCategorize';
+import {bulkRunOnServer} from '../bulkBatches';
+import {BULK_VALUE_FIELDS, BULK_VALUE_MODES, canApplyValues, valuesRun} from '../bulkTagCategorize';
 import styles from '../BulkDialog.scss';
 
 const PICKERS = {tag: Tag, categorize: Category};
@@ -37,23 +37,9 @@ export const BulkValuesDialog = ({isOpen, fieldKey, paths, onClose}) => {
     const [chosen, setChosen] = useState([]);
 
     const run = async ({signal, onProgress}) => {
-        const nodes = await queryInBatches({client, query: HeldValuesQuery, paths, variables: {property: field.property, language: uilang}, signal});
-        if (signal.aborted) {
-            return {saved: [], unchanged: [], failed: [], notProcessed: paths};
-        }
-
-        const {toWrite, unchanged} = planValues({paths, nodes, mode, chosen});
-        const result = await bulkMutate({
-            client,
-            items: toWrite,
-            buildItem: (item, index) => valueFieldItem(item)(index, field),
-            sharedDeclarations: ['$property: String!', '$type: JCRPropertyType!'],
-            sharedVariables: {property: field.property, type: field.type},
-            onProgress: ({done}) => onProgress({done: unchanged.length + done, total: paths.length}),
-            signal
-        });
-        toWrite.forEach(item => client.cache.flushNodeEntryByPath(item.path));
-        return {...result, unchanged};
+        const result = await bulkRunOnServer({client, ...valuesRun({field, mode, chosen, language: uilang}), paths, onProgress, signal});
+        result.saved.forEach(path => client.cache.flushNodeEntryByPath(path));
+        return result;
     };
 
     return (

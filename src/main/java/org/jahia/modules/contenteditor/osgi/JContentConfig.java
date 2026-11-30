@@ -1,5 +1,6 @@
 package org.jahia.modules.contenteditor.osgi;
 
+import org.jahia.modules.jcontent.bulk.impl.BulkLimit;
 import org.jahia.osgi.BundleResource;
 import org.jahia.services.SpringContextSingleton;
 import org.jahia.services.seo.urlrewrite.UrlRewriteService;
@@ -24,6 +25,7 @@ public class JContentConfig implements ManagedService {
 
     private UrlRewriteService rewriteService;
     private boolean hideLegacyPageComposer = false;
+    private volatile int bulkActionsMaxItems = BulkLimit.DEFAULT_MAX_ITEMS;
     private BundleContext bundleContext;
 
     public JContentConfig() {
@@ -46,6 +48,7 @@ public class JContentConfig implements ManagedService {
     @Override
     public void updated(Dictionary<String, ?> dictionary) throws ConfigurationException {
         hideLegacyPageComposer = dictionary == null || getBoolean(dictionary, "hideLegacyPageComposer", true);
+        bulkActionsMaxItems = BulkLimit.parse(dictionary == null ? null : dictionary.get(BulkLimit.CONFIG_KEY));
         Resource resource = getResource(bundleContext.getBundle());
         if (hideLegacyPageComposer) {
             rewriteService.removeConfigurationResource(resource);
@@ -54,6 +57,13 @@ public class JContentConfig implements ManagedService {
             rewriteService.removeConfigurationResource(resource);
         }
         rewriteService.getEngine();
+    }
+
+    /**
+     * @return the most items one bulk action changes in one call
+     */
+    public int getBulkActionsMaxItems() {
+        return bulkActionsMaxItems;
     }
 
     private Resource getResource(Bundle bundle) {

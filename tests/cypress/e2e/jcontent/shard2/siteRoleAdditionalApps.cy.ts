@@ -10,27 +10,34 @@ describe('Site role - apps of the Additional accordion', () => {
     const siteKey = prefix + uniq;
     const roleName = prefix + 'role' + uniq;
     const userName = prefix + 'user' + uniq;
+    const noAppsRoleName = prefix + 'noappsrole' + uniq;
+    const noAppsUserName = prefix + 'noappsuser' + uniq;
     const password = 'password';
 
-    // The jContent access and site administration access, as the role of FT-003, plus the permissions of the two apps
-    const permissions = ['jcr:read_default', 'jContent', 'siteAdministrationAccess', 'siteAdminLinkChecker', 'siteAdminUrlmapping'];
+    // The jContent access and site administration access, as the role of FT-003
+    const accessPermissions = ['jcr:read_default', 'jContent', 'siteAdministrationAccess'];
+    const appPermissions = ['siteAdminLinkChecker', 'siteAdminUrlmapping'];
 
     const deleteStaleFixtures = () => {
         cy.apollo({
             query: gql`
-                query staleFixtures($userQuery: String!) {
+                query staleFixtures($siteQuery: String!, $roleQuery: String!, $userQuery: String!) {
                     jcr {
-                        sites: nodeByPath(path: "/sites") { children { nodes { name } } }
-                        roles: nodeByPath(path: "/roles") { children { nodes { name } } }
+                        sites: nodesByQuery(query: $siteQuery) { nodes { name } }
+                        roles: nodesByQuery(query: $roleQuery) { nodes { name } }
                         users: nodesByQuery(query: $userQuery) { nodes { name } }
                     }
                 }
             `,
-            variables: {userQuery: `select * from [jnt:user] where localname() like '${prefix}%'`}
+            variables: {
+                siteQuery: `select * from [jnt:virtualsite] where ischildnode('/sites') and localname() like '${prefix}%'`,
+                roleQuery: `select * from [jnt:role] where ischildnode('/roles') and localname() like '${prefix}%'`,
+                userQuery: `select * from [jnt:user] where localname() like '${prefix}%'`
+            }
         }).then(result => {
-            const names = (nodes: {name: string}[]) => nodes.map(node => node.name).filter(name => name.startsWith(prefix));
-            names(result.data.jcr.sites.children.nodes).forEach(name => deleteSite(name));
-            names(result.data.jcr.roles.children.nodes).forEach(name => deleteRole(name));
+            const names = (nodes: {name: string}[]) => nodes.map(node => node.name);
+            names(result.data.jcr.sites.nodes).forEach(name => deleteSite(name));
+            names(result.data.jcr.roles.nodes).forEach(name => deleteRole(name));
             names(result.data.jcr.users.nodes).forEach(name => deleteUser(name));
         });
     };
@@ -40,9 +47,12 @@ describe('Site role - apps of the Additional accordion', () => {
         createSite(siteKey, {templateSet: 'templates-system', serverName: 'localhost', locale: 'en'});
         // The Link checker app is listed only on a site where its module is installed
         enableModule('linkchecker', siteKey);
-        createRole({name: roleName, roleGroup: 'site-role', permissions, privilegedAccess: true});
+        createRole({name: roleName, roleGroup: 'site-role', permissions: [...accessPermissions, ...appPermissions], privilegedAccess: true});
         createUser(userName, password);
         grantRoles(`/sites/${siteKey}`, [roleName], userName, 'USER');
+        createRole({name: noAppsRoleName, roleGroup: 'site-role', permissions: accessPermissions, privilegedAccess: true});
+        createUser(noAppsUserName, password);
+        grantRoles(`/sites/${siteKey}`, [noAppsRoleName], noAppsUserName, 'USER');
     });
 
     after(() => {
@@ -54,14 +64,23 @@ describe('Site role - apps of the Additional accordion', () => {
         context.tag('admin', 'site-role', 'additional-apps-permissions', 'testrail-case-2486947');
         cy.visit('/cms/logout', {failOnStatusCode: false});
         cy.login(userName, password);
-        const jcontent = JContent.visit(siteKey, 'en', 'pages');
-
-        const apps = jcontent.getAccordionItem('apps');
-        apps.click();
+        const apps = JContent.visit(siteKey, 'en', 'apps').getAccordionItem('apps');
         apps.getTreeItem('linkchecker').get().should('be.visible').and('contain', 'Link checker');
         // SEO groups the Vanity URLs app, which only siteAdminUrlmapping lists. Without it, SEO shows with no child.
         apps.getTreeItem('siteSettingsSeo').get().should('contain', 'SEO');
         apps.expandTreeItem('siteSettingsSeo');
         apps.getTreeItem('siteSettingsSeo/VanityUrls').get().should('be.visible');
+    });
+
+    it('FT-005: Without the link checker and SEO permissions, their apps are not listed in Additional', () => {
+        context.tag('admin', 'site-role', 'additional-apps-permissions', 'testrail-case-2486947');
+        cy.visit('/cms/logout', {failOnStatusCode: false});
+        cy.login(noAppsUserName, password);
+        const apps = JContent.visit(siteKey, 'en', 'apps').getAccordionItem('apps');
+
+        // SEO still shows, so it proves that the tree is loaded before the checks of what it lacks
+        apps.getTreeItem('siteSettingsSeo').get().should('contain', 'SEO');
+        apps.shouldNotHaveTreeItem('linkchecker');
+        apps.getTreeItem('siteSettingsSeo').get().find('.moonstone-treeView_itemToggle').should('not.exist');
     });
 });

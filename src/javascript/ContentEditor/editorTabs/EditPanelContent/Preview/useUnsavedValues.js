@@ -53,9 +53,10 @@ export const useUnsavedValues = () => {
     const {nodeData, lang, i18nContext} = useContentEditorContext();
     const {sections} = useContentEditorSectionContext();
     const supportContext = useUnsavedValuesContext('support');
+    // The cache of app-shell answers every jcr root with the entity of its workspace, so the probe skips the cache.
     const {data, error} = useQuery(UnsavedValuesSupportQuery, {
         variables: {node: nodeData.uuid},
-        fetchPolicy: 'cache-first',
+        fetchPolicy: 'no-cache',
         errorPolicy: 'all',
         context: supportContext
     });

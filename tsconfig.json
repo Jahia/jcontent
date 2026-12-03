@@ -20,9 +20,7 @@
         "name": "gql.tada/ts-plugin",
         "schemas": [
           {
-            // Use a single named schema to skip the `declare module 'gql.tada'``
-            // declaration that would otherwise create a super large TS bundle
-            // https://github.com/0no-co/gql.tada/blob/1d8dd3464fb42eff2173aae8ec6eb90a42639182/packages/internal/src/introspection/output.ts#L78-L86
+            // Named to keep the schema out of the published types: packages/gql/README.md
             "name": "jahia",
             "schema": "./schema.graphql",
             "tadaOutputLocation": "./packages/gql/src/graphql-live.d.ts",

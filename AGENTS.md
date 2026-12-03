@@ -8,6 +8,15 @@ These instructions apply to every Copilot request in this repository. Follow the
 - Package manager is **Yarn 4** (see `packageManager` in `package.json`). Use `yarn`, never `npm`, when suggesting commands.
 - Always run the appropriate linter/formatter mentally before producing code; the produced code MUST pass `yarn lint` with zero warnings.
 
+## Packages (`packages/*`)
+
+`packages/*` is a Yarn workspace. The goal is to move the code of `src/javascript/` into packages with clear boundaries, one step at a time.
+
+- A package exposes its API through the `exports` map of its `package.json`. Other code imports it by name (`import {graphql} from 'gql'`), never by a path into it (`gql/src/…`, `../packages/gql/…`).
+- A package may import another package if no cycle appears. It never imports `src/`: no `~/` alias, no relative path out of `packages/<name>/`.
+- Move leaves first. A leaf is a module of `src/javascript/` that imports nothing from `src/` (no `~/` import, no relative import into `src/`), only packages and external libraries. Check the imports of a candidate before you extract it.
+- Do not patch the webpack aliases into `packages/*/dist`. The move to Vite removes them.
+
 ## JavaScript / JSX style
 
 The repo extends `@jahia/eslint-config` (`.eslintrc.json`). Key rules to always honor:

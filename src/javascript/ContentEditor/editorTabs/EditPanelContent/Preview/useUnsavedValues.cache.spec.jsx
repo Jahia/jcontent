@@ -23,7 +23,7 @@ const appShellCache = () => new InMemoryCache({
         ROOT_QUERY: {
             queryType: true,
             fields: {
-                jcr: (existingData, {args, toReference}) => existingData || toReference({__typename: 'JCRQuery', workspace: (args && args.workspace) || 'EDIT'})
+                jcr: (existingData, {args, toReference}) => existingData || toReference({__typename: 'JCRQuery', workspace: args?.workspace || 'EDIT'})
             }
         },
         JCRQuery: {keyFields: ['workspace']}

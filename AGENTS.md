@@ -53,7 +53,7 @@ The repo extends `@jahia/eslint-config` (`.eslintrc.json`). Key rules to always 
 
 ## GraphQL
 
-- Place queries/mutations in `*.gql-queries.js` files using `gql` from `graphql-tag`.
+- New queries use the typed `graphql` from `gql`, in a `*.gql-queries.ts` file. The files that still import `gql` from `graphql-tag` move when they change.
 - Refetch logic uses `setRefetcher` / `unsetRefetcher` from `~/JContent/JContent.refetches`.
 
 ## Java GraphQL API

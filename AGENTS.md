@@ -13,7 +13,7 @@ These instructions apply to every Copilot request in this repository. Follow the
 `packages/*` is a Yarn workspace. The goal is to move the code of `src/javascript/` into packages with clear boundaries, one step at a time.
 
 - A package exposes its API through the `exports` map of its `package.json`. Other code imports it by name (`import {graphql} from 'gql'`), never by a path into it (`gql/src/…`, `../packages/gql/…`).
-- A package may import another package if no cycle appears. It never imports `src/`: no `~/` alias, no relative path out of `packages/<name>/`.
+- A package may import another package if no cycle appears, and declares it in the `dependencies` of its `package.json` as `"<name>": "workspace:*"`. The root `build` orders the packages by these declarations. A package never imports `src/`: no `~/` alias, no relative path out of `packages/<name>/`.
 - Move leaves first. A leaf is a module of `src/javascript/` that imports nothing from `src/` (no `~/` import, no relative import into `src/`), only packages and external libraries. Check the imports of a candidate before you extract it.
 - Leave the existing webpack aliases into `packages/*/dist`, such as `editframe-styles/scoped.css`, as they are. They are needed today, and the move from webpack to Vite removes them.
 

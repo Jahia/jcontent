@@ -54,6 +54,7 @@ The repo extends `@jahia/eslint-config` (`.eslintrc.json`). Key rules to always 
 ## GraphQL
 
 - New queries use the typed `graphql` from `gql`, in a `*.gql-queries.ts` file. The files that still import `gql` from `graphql-tag` move when they change.
+- A fragment of `@jahia/data-helper` is typed with gql.tada too, and composes like any typed fragment: `graphql(query, [PredefinedFragments.nodeCacheRequiredFields.gql])`, never `${…}` inside the query.
 - Refetch logic uses `setRefetcher` / `unsetRefetcher` from `~/JContent/JContent.refetches`.
 
 ## Java GraphQL API

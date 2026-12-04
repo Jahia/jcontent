@@ -1,6 +1,5 @@
 {
   "compilerOptions": {
-    "baseUrl": "./",
     "checkJs": true,
     "declaration": true,
     "emitDeclarationOnly": true,

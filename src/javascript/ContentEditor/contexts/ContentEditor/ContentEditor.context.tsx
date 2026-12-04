@@ -14,7 +14,7 @@ import {isEqual} from 'lodash';
 import {cloneDeep} from 'es-toolkit';
 
 export const ContentEditorContext = React.createContext<{
-    nodeData?: {hasWritePermission?: boolean; lockedAndCannotBeEdited?: boolean; isExternal?: boolean};
+    nodeData?: {hasWritePermission?: boolean; lockedAndCannotBeEdited?: boolean};
     setI18nContext?: (updater: (prev: any) => any) => void;
 }>({});
 

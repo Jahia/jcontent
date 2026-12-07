@@ -44,31 +44,45 @@ const Probe = () => {
     return <div data-supported={String(isSupported)}/>;
 };
 
+// Mounts the probe on a cache that holds the jcr root, with a server that gives the answer to every operation.
+const mountProbe = async answer => {
+    const operations = [];
+    const link = new ApolloLink(operation => {
+        operations.push(operation.operationName);
+        return Observable.of(answer);
+    });
+    const cache = appShellCache();
+    cache.writeQuery({query: EditFormQuery, data: {jcr: {__typename: 'JCRQuery', workspace: 'EDIT'}}});
+    const client = new ApolloClient({cache, link});
+
+    const cmp = mount(<ApolloProvider client={client}><Probe/></ApolloProvider>);
+    await act(async () => {
+        await new Promise(resolve => {
+            setTimeout(resolve, 0);
+        });
+    });
+    cmp.update();
+    return {operations, cache, isSupported: cmp.find('div').prop('data-supported')};
+};
+
 describe('useUnsavedValues with the cache of app-shell', () => {
     it('asks the server, which an older server refuses, though the cache holds the jcr root', async () => {
         const info = jest.spyOn(console, 'info').mockImplementation(() => {});
         try {
-            const operations = [];
-            const link = new ApolloLink(operation => {
-                operations.push(operation.operationName);
-                return Observable.of({errors: [{message: 'Unknown argument "unsavedValues" on field "jcr"'}]});
-            });
-            const cache = appShellCache();
-            cache.writeQuery({query: EditFormQuery, data: {jcr: {__typename: 'JCRQuery', workspace: 'EDIT'}}});
-            const client = new ApolloClient({cache, link});
-
-            const cmp = mount(<ApolloProvider client={client}><Probe/></ApolloProvider>);
-            await act(async () => {
-                await new Promise(resolve => {
-                    setTimeout(resolve, 0);
-                });
-            });
-            cmp.update();
+            const {operations, isSupported} = await mountProbe({errors: [{message: 'Unknown argument "unsavedValues" on field "jcr"'}]});
 
             expect(operations).toEqual(['unsavedValuesSupport']);
-            expect(cmp.find('div').prop('data-supported')).toBe('false');
+            expect(isSupported).toBe('false');
         } finally {
             info.mockRestore();
         }
+    });
+
+    it('keeps the answer of the server out of the shared cache', async () => {
+        const {operations, cache, isSupported} = await mountProbe({data: {jcr: {__typename: 'JCRQuery', workspace: 'EDIT'}}});
+
+        expect(operations).toEqual(['unsavedValuesSupport']);
+        expect(isSupported).toBe('true');
+        expect(JSON.stringify(cache.extract())).not.toContain('unsavedValues');
     });
 });

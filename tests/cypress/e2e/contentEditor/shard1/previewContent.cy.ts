@@ -238,9 +238,8 @@ describe('CE Preview tests', () => {
         contentEditor.validateContentIsVisibleInPreview(savedText);
 
         // A contentEditor.onEdit hook can change the save, so the preview keeps the badge. The qa-module registers one.
-        cy.window().then(win => {
-            win.eval(`window.jahia.uiExtender.registry.find({type: 'contentEditor.onEdit'})
-                .forEach(hook => window.jahia.uiExtender.registry.remove('contentEditor.onEdit', hook.key));`);
+        cy.window().its('jahia.uiExtender.registry').then(registry => {
+            registry.find({type: 'contentEditor.onEdit'}).forEach(hook => registry.remove('contentEditor.onEdit', hook.key));
         });
 
         contentEditor.getSmallTextField('jnt:text_text').addNewValue(typedText);

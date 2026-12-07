@@ -17,7 +17,7 @@ const isAtLeast824 = (release: string): boolean => {
     return major > 8 || (major === 8 && (minor > 2 || (minor === 2 && patch >= 4)));
 };
 
-// Jahia 8.2.4 with graphql-dxm-provider 3.13 shows unsaved values, and answers this probe without an error.
+// Jahia 8.2.4 with graphql-dxm-provider 3.14 shows unsaved values, and answers this probe without an error.
 const unsavedValuesSupportQuery = gql`
     query unsavedValuesSupport($node: String!) {
         jcr(workspace: EDIT, unsavedValues: {node: $node}) {

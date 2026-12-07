@@ -16,8 +16,8 @@ jest.mock('~/ContentEditor/contexts', () => ({
     useContentEditorSectionContext: () => ({sections: mockSections})
 }));
 
-// The type policies of app-shell (src/javascript/apollo/client.js): the jcr root reads the JCRQuery of its workspace,
-// whatever its other arguments.
+// The type policies of Jahia/app-shell 4.1.0 (src/javascript/apollo/client.js): the jcr root reads the JCRQuery of its
+// workspace, whatever its other arguments.
 const appShellCache = () => new InMemoryCache({
     typePolicies: {
         ROOT_QUERY: {

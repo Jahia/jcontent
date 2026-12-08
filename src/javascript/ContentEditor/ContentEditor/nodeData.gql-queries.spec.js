@@ -15,7 +15,7 @@ const nodeDataFields = query => {
 };
 
 describe('nodeData of the content editor', () => {
-    // A tab of editHeaderTabsActions reads ctx.nodeData.isExternal in its isDisplayable function
+    // The Version History tab of the content-versioning module reads ctx.nodeData.isExternal in its isDisplayable function
     it.each([
         ['edit', EditFormQuery],
         ['create', CreateFormQuery]

@@ -273,6 +273,75 @@
  extends = cemix:templateChainFirst
  - chainSecondText (string)
 
+// The shapes of chain below hang off node types of their own, so the forms of the types above do not change.
+// Two supertype levels between the applied mixin and cemix:commonLink, which holds the choicelist.
+[cent:deepChainTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:deepLinkMid] > cemix:commonLink mixin
+
+[cemix:deepLinkable] > cemix:deepLinkMid mixin
+ extends = cent:deepChainTest
+
+// The template mixins extend the applied mixin, not the supertype that holds the choicelist.
+[cent:midChainTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:midLinkBase] mixin
+ - midLinkType (string, choicelist[addMixinValues='internalLink=cemix:midInternal,externalLink=cemix:midExternal'])
+
+[cemix:midLinkable] > cemix:midLinkBase mixin
+ extends = cent:midChainTest
+
+[cemix:midInternal] > jmix:templateMixin mixin
+ extends = cemix:midLinkable
+ - midInternalRef (weakreference)
+
+[cemix:midExternal] > jmix:templateMixin mixin
+ extends = cemix:midLinkable
+ - midExternalUrl (string)
+
+// A choicelist inside a template mixin turns on a second level of template mixins.
+[cent:nestedChoiceTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:nestedLinkBase] mixin
+ - nestedLinkType (string, choicelist[addMixinValues='internalLink=cemix:nestedInternal,externalLink=cemix:nestedExternal'])
+
+[cemix:nestedLinkable] > cemix:nestedLinkBase mixin
+ extends = cent:nestedChoiceTest
+
+[cemix:nestedInternal] > jmix:templateMixin mixin
+ extends = cemix:nestedLinkBase
+ - nestedInternalRef (weakreference)
+
+[cemix:nestedExternal] > jmix:templateMixin mixin
+ extends = cemix:nestedLinkBase
+ - nestedExternalUrl (string)
+ - nestedTarget (string, choicelist[addMixinValues='self=cemix:nestedTargetSelf,blank=cemix:nestedTargetBlank'])
+
+[cemix:nestedTargetSelf] > jmix:templateMixin mixin
+ extends = cemix:nestedExternal
+ - selfNote (string)
+
+[cemix:nestedTargetBlank] > jmix:templateMixin mixin
+ extends = cemix:nestedExternal
+ - blankRel (string)
+
+// A multiple choicelist: each selected value turns on its own template mixin.
+[cent:multipleChoiceTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:featureBase] mixin
+ - features (string, choicelist[addMixinValues='a=cemix:featureA,b=cemix:featureB']) multiple
+
+[cemix:featureLinkable] > cemix:featureBase mixin
+ extends = cent:multipleChoiceTest
+
+[cemix:featureA] > jmix:templateMixin mixin
+ extends = cemix:featureBase
+ - featureAText (string)
+
+[cemix:featureB] > jmix:templateMixin mixin
+ extends = cemix:featureBase
+ - featureBText (string)
+
 // Regression test types for jahia-private#4940:
 // jmix:templateMixin with NO visible properties must still be applied via addMixin choicelist
 [cent:emptyTemplateMixinTest] > jnt:content, jmix:basicContent, jmix:editorialContent

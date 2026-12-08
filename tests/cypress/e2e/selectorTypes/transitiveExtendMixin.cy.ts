@@ -123,7 +123,7 @@ describe('Template mixins reached through the extends chain of an applied mixin'
         reopened.cancel();
     });
 
-    it('shows the stored template mixin fields on a node that already carries the applied mixin, in every language', () => {
+    it('shows the stored template mixin fields in every language, and saves a switch made in another language', () => {
         const contentEditor = edit('storedExternal');
         // The edit form is filled once its data loads, so wait for a stored value before reading the rest.
         contentEditor.getField(SmallTextField, 'cent:nodetypeVanilla_jcr:title').checkValue('Stored external');
@@ -141,8 +141,9 @@ describe('Template mixins reached through the extends chain of an applied mixin'
         contentEditor.getField(ChoiceListField, 'cemix:mixinExtendWithLink_linkType').selectValue('internalLink');
         contentEditor.getField(PickerField, 'cemix:internalLink_internalLink').assertVisible();
         cy.get('[data-sel-content-editor-field="cemix:externalLink_externalLink"]').should('not.exist');
+        contentEditor.save();
 
-        contentEditor.cancelAndDiscard();
+        appliedMixins('storedExternal').should('equal', 'cemix:internalLink, cemix:mixinExtendWithLink');
     });
 
     // Past the first level only template mixins are followed: cemix:linkSeo is a plain mixin that extends
@@ -205,5 +206,48 @@ describe('Template mixins reached through the extends chain of an applied mixin'
         createFormFieldSets('cent:templateChainTest').should(names => {
             expect(names).to.include.members(['cemix:templateChainBase', 'cemix:templateChainFirst', 'cemix:templateChainSecond']);
         });
+    });
+
+    // The choicelist is two supertypes above the applied mixin: cemix:deepLinkable > cemix:deepLinkMid > cemix:commonLink.
+    it('reaches the template mixins of a choicelist two supertypes above the applied mixin', () => {
+        createFormFieldSets('cent:deepChainTest').should(names => {
+            expect(names).to.include.members(['cemix:deepLinkable', 'cemix:internalLink', 'cemix:externalLink']);
+            expect(names).not.to.include('cemix:linkSeo');
+        });
+    });
+
+    it('reaches the template mixins that extend the applied mixin rather than the supertype with the choicelist', () => {
+        createFormFieldSets('cent:midChainTest').should(names => {
+            expect(names).to.include.members(['cemix:midLinkable', 'cemix:midInternal', 'cemix:midExternal']);
+        });
+    });
+
+    // The template mixin cemix:nestedExternal holds a choicelist of its own, whose values turn on cemix:nestedTargetSelf or cemix:nestedTargetBlank.
+    it('reaches the template mixins that a choicelist inside a template mixin turns on', () => {
+        createFormFieldSets('cent:nestedChoiceTest').should(names => {
+            expect(names).to.include.members(['cemix:nestedLinkable', 'cemix:nestedInternal', 'cemix:nestedExternal', 'cemix:nestedTargetSelf', 'cemix:nestedTargetBlank']);
+        });
+    });
+
+    it('applies one template mixin per value of a multiple choicelist, and removes the one unselected', () => {
+        const contentEditor = visitContents().createContent('cent:multipleChoiceTest');
+        contentEditor.toggleOption('cemix:featureLinkable');
+        contentEditor.getField(ChoiceListField, 'cemix:featureLinkable_features', true).selectValues(['a', 'b']);
+        contentEditor.getField(SmallTextField, 'cemix:featureA_featureAText').addNewValue('feature a');
+        contentEditor.getField(SmallTextField, 'cemix:featureB_featureBText').addNewValue('feature b');
+        contentEditor.getField(SmallTextField, 'cent:multipleChoiceTest_jcr:title').addNewValue('Multiple features');
+        contentEditor.create();
+
+        appliedMixins('multiple-features').should('equal', 'cemix:featureA, cemix:featureB, cemix:featureLinkable');
+
+        const reopened = edit('multiple-features');
+        reopened.getField(SmallTextField, 'cemix:featureB_featureBText').checkValue('feature b');
+        // Clicking b again unselects it
+        reopened.getField(ChoiceListField, 'cemix:featureLinkable_features', true).selectValues(['b']);
+        cy.get('[data-sel-content-editor-field="cemix:featureB_featureBText"]').should('not.exist');
+        reopened.getField(SmallTextField, 'cemix:featureA_featureAText').checkValue('feature a');
+        reopened.save();
+
+        appliedMixins('multiple-features').should('equal', 'cemix:featureA, cemix:featureLinkable');
     });
 });

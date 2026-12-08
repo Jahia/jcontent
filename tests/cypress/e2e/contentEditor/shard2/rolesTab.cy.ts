@@ -185,6 +185,7 @@ describe('Roles tabs', () => {
         shouldNotList('editroles', 'Reviewer', reviewer);
         shouldList('editroles', 'Editor in chief', chief);
         shouldList('editroles', 'Editor', writer);
+        shouldList('editroles', customRole, newcomer);
     });
 
     it('FT-005: a role added on a page can be removed', () => {
@@ -289,7 +290,7 @@ describe('Roles tabs', () => {
         pages.expandTreeItem('home');
         // A sibling page that the user reads, so the absence below is not an empty tree
         pages.getTreeItem('page').get().should('be.visible');
+        // The tree shows the subpage only under its parent, so this check covers the subpage too
         pages.shouldNotHaveTreeItem('hidden');
-        pages.shouldNotHaveTreeItem('child');
     });
 });

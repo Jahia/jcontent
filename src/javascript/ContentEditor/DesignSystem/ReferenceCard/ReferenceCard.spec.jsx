@@ -91,6 +91,15 @@ describe('reference card filled', () => {
         expect(cmp.find(CardSelector).prop('thumbnail')).toMatchObject({type, props});
     });
 
+    it('should build the icon of an empty mime type when there is no thumbnail', () => {
+        defaultProps.fieldData.thumbnail = undefined;
+        defaultProps.fieldData.icon = {mimeType: ''};
+        const cmp = mount(<ReferenceCard {...defaultProps}/>);
+
+        const {type, props} = getIconFromMimeType('');
+        expect(cmp.find(CardSelector).prop('thumbnail')).toMatchObject({type, props});
+    });
+
     it('should build the icon of a node when there is no thumbnail', () => {
         defaultProps.fieldData.thumbnail = undefined;
         defaultProps.fieldData.icon = {node: {path: '/sites/a/cake', primaryNodeType: {name: 'jnt:article', icon: 'anUrl'}}};

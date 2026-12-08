@@ -98,10 +98,33 @@ describe('useReorderList', () => {
             expect(new Set(ids()).size).toBe(3);
         });
 
-        it('should give each duplicate key its own id', () => {
+        it('should give each duplicate key its own id and keep it when a key is added', () => {
             render([pick('a'), pick('a')], byUuid);
+            const before = ids();
 
-            expect(new Set(ids()).size).toBe(2);
+            render([pick('a'), pick('a'), pick('b')], byUuid);
+
+            expect(new Set(before).size).toBe(2);
+            expect(ids().slice(0, 2)).toEqual(before);
+            expect(new Set(ids()).size).toBe(3);
+        });
+
+        it('should show the latest contents of duplicate keys in the drag order', () => {
+            render([pick('a', 'x.png'), pick('a', 'y.png')], byUuid);
+            act(() => hook.handleReorder(0, 1));
+
+            render([pick('a', 'x2.png'), pick('a', 'y2.png')], byUuid);
+
+            expect(hook.reorderedItems.map(({item}) => item.thumbnail)).toEqual(['y2.png', 'x2.png']);
+        });
+
+        it('should move the items in the preview when the key is missing', () => {
+            render([{thumbnail: 'a.png'}, {thumbnail: 'b.png'}], byUuid);
+            act(() => hook.handleReorder(0, 1));
+
+            render([{thumbnail: 'a.png'}, {thumbnail: 'b.png'}], byUuid);
+
+            expect(hook.reorderedItems.map(({item}) => item.thumbnail)).toEqual(['b.png', 'a.png']);
         });
 
         it('should accept an item that holds a circular structure', () => {
@@ -122,13 +145,40 @@ describe('useReorderList', () => {
             expect(hook.reorderedItems.map(({item}) => item.uuid)).toEqual(['a', 'b']);
         });
 
-        it('should reset to the order of the items', () => {
+        it('should give settle the latest contents', () => {
+            const settle = jest.fn((previous, reordered) => reordered);
+            render([pick('a', 'a.png'), pick('b', 'b.png')], {...byUuid, settle});
+            render([pick('a', 'a2.png'), pick('b', 'b.png')], {...byUuid, settle});
+
+            act(() => hook.handleReorder(0, 1));
+
+            const [previous, reordered] = settle.mock.calls[0];
+            expect(previous.map(({item}) => item.thumbnail)).toEqual(['a2.png', 'b.png']);
+            expect(reordered.map(({item}) => item.thumbnail)).toEqual(['b.png', 'a2.png']);
+        });
+
+        it('should reset to the order of the items and keep the ids', () => {
             render([pick('a'), pick('b')], byUuid);
+            const before = ids();
             act(() => hook.handleReorder(0, 1));
 
             act(() => hook.reset());
 
             expect(hook.reorderedItems.map(({item}) => item.uuid)).toEqual(['a', 'b']);
+            expect(ids()).toEqual(before);
+        });
+
+        it('should reset to the latest items', () => {
+            render([pick('a', 'a.png'), pick('b', 'b.png')], byUuid);
+            render([pick('b', 'b.png'), pick('c', 'c.png')], byUuid);
+            render([pick('b', 'b2.png'), pick('c', 'c.png')], byUuid);
+            const before = ids();
+            act(() => hook.handleReorder(0, 1));
+
+            act(() => hook.reset());
+
+            expect(hook.reorderedItems.map(({item}) => item.thumbnail)).toEqual(['b2.png', 'c.png']);
+            expect(ids()).toEqual(before);
         });
     });
 

@@ -24,6 +24,7 @@ function makeDragItems(items, keys, previous = []) {
     return items.map((item, index) => ({
         item,
         index,
+        slot: index,
         key: keys?.[index],
         id: (keys && idsByKey.get(keys[index])?.shift()) ?? uniqueId()
     }));
@@ -35,9 +36,9 @@ function updateDragItems(items, reorderedItems) {
     });
 }
 
-function refreshDragItems(reorderedItems, items, keys) {
-    const itemsByKey = groupByKey(items, (item, index) => keys[index], item => item);
-    return reorderedItems.map(dragItem => ({...dragItem, item: itemsByKey.get(dragItem.key)?.shift() ?? dragItem.item}));
+// While the keys are unchanged, the item at the slot of a drag item has its key, even when keys repeat
+function refreshDragItems(reorderedItems, items) {
+    return reorderedItems.map(dragItem => ({...dragItem, item: items[dragItem.slot] ?? dragItem.item}));
 }
 
 function haveSameKeys(keys, previousKeys) {
@@ -51,8 +52,9 @@ function getOptions(settleOrOptions) {
 /**
  * Custom hook to manage the reordering of a list of items.
  * It initializes the list with drag items and provides functions to handle reordering and resetting the list.
- * With getKey, the drag id of an item follows its key, and the items whose keys are unchanged show their latest
- * contents in the order of the drag. Without getKey, the ids follow the positions, and a change of length resets them.
+ * With getKey, the drag id of an item follows its key, a reset included. While the list of keys stays the same, the
+ * drag order stays and each item shows its latest contents; a change of that list rebuilds the order from the items.
+ * Without getKey, the ids follow the positions, and a change of length or a reset gives new ids.
  * @param {array} items    array of items to be reordered
  * @param {function|object} [settleOrOptions]    the settle function, or an object with these properties:
  * @param {function} [settleOrOptions.settle]    given the drag items before and after a hover reorder, returns the drag items to show
@@ -73,11 +75,13 @@ export function useReorderList(items, settleOrOptions) {
     latestRef.current = {items, keys};
 
     const reset = useCallback(() => {
-        setReorderedItems(makeDragItems(latestRef.current.items, latestRef.current.keys));
+        setReorderedItems(previous => makeDragItems(latestRef.current.items, latestRef.current.keys, previous));
     }, []);
 
     const handleReorder = useCallback((dragIndex, hoverIndex) => {
-        setReorderedItems(prevItems => {
+        setReorderedItems(storedItems => {
+            // Settle reads the latest contents, as the list shows them
+            const prevItems = latestRef.current.keys ? refreshDragItems(storedItems, latestRef.current.items) : storedItems;
             const reordered = onListIndexReorder(prevItems, dragIndex, hoverIndex);
             return (settleRef.current ? settleRef.current(prevItems, reordered) : reordered).map((item, index) => ({...item, index}));
         });
@@ -102,7 +106,7 @@ export function useReorderList(items, settleOrOptions) {
     }
 
     return {
-        reorderedItems: getKey ? refreshDragItems(reorderedItems, items, keys) : reorderedItems,
+        reorderedItems: getKey ? refreshDragItems(reorderedItems, items) : reorderedItems,
         handleReorder,
         reset
     };

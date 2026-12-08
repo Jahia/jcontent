@@ -28,9 +28,15 @@ public class AddMixinValuesInitializer implements ModuleChoiceListInitializer {
 
     @Override
     public List<ChoiceListValue> getChoiceListValues(ExtendedPropertyDefinition extendedPropertyDefinition, String param, List<ChoiceListValue> list, Locale locale, Map<String, Object> map) {
+        if (param == null || param.trim().isEmpty()) {
+            throw new IllegalArgumentException("addMixinValues needs a parameter of value=mixin pairs, on " + extendedPropertyDefinition.getName());
+        }
         List<ChoiceListValue> values = new ArrayList<>();
         for (String pair : param.split(",")) {
             String[] valueAndMixin = pair.trim().split("=", 2);
+            if (valueAndMixin.length != 2 || valueAndMixin[0].isEmpty() || valueAndMixin[1].isEmpty()) {
+                throw new IllegalArgumentException("addMixinValues takes value=mixin pairs, not '" + pair + "', on " + extendedPropertyDefinition.getName());
+            }
             ChoiceListValue choiceListValue = new ChoiceListValue();
             choiceListValue.setValue(ValueFactoryImpl.getInstance().createValue(valueAndMixin[0]));
             choiceListValue.setDisplayName(valueAndMixin[0]);

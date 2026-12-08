@@ -242,6 +242,7 @@ describe('Template mixins reached through the extends chain of an applied mixin'
 
         const reopened = edit('multiple-features');
         reopened.getField(SmallTextField, 'cemix:featureB_featureBText').checkValue('feature b');
+        // Clicking b again unselects it
         reopened.getField(ChoiceListField, 'cemix:featureLinkable_features', true).selectValues(['b']);
         cy.get('[data-sel-content-editor-field="cemix:featureB_featureBText"]').should('not.exist');
         reopened.getField(SmallTextField, 'cemix:featureA_featureAText').checkValue('feature a');

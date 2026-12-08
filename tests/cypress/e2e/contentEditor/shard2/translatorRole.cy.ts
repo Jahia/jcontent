@@ -1,5 +1,4 @@
 // Migrated from the legacy Selenium class TranslationRoleTest (Jahia/selenium#1684), FT-001 to FT-004.
-// FT-005, the live rendering after a publication in all languages, is in Jahia/jahia-ee.
 
 import {
     addNode,
@@ -20,34 +19,15 @@ import gql from 'graphql-tag';
 import {ContentEditor, JContent} from '../../../page-object';
 import {TranslateEditor} from '../../../page-object/translateEditor';
 import {Field, SmallTextField} from '../../../page-object/fields';
+import {staleFixtures} from '../../../utils/staleFixtures';
 
 const prefix = 'translatorRole';
-const uniqueName = (kind: string) => `${prefix}${kind}${jfaker.string.alphanumeric({length: 8, casing: 'lower'})}`;
+const {uniqueName, removeStaleFixtures} = staleFixtures(prefix);
 
-const removeStaleFixtures = () => {
-    cy.apollo({
-        fetchPolicy: 'no-cache',
-        query: gql`query staleFixtures($sites: String!, $users: String!) {
-            jcr {
-                sites: nodesByQuery(query: $sites) { nodes { name } }
-                users: nodesByQuery(query: $users) { nodes { name } }
-            }
-        }`,
-        variables: {
-            sites: `SELECT * FROM [jnt:virtualsite] WHERE ISDESCENDANTNODE('/sites') AND LOCALNAME() LIKE '${prefix}%'`,
-            users: `SELECT * FROM [jnt:user] WHERE ISDESCENDANTNODE('/users') AND LOCALNAME() LIKE '${prefix}%'`
-        }
-    }).then(result => {
-        result.data.jcr.sites.nodes.forEach(({name}) => cy.executeGroovy('jcontent/deleteSite.groovy', {SITEKEY: name}));
-        result.data.jcr.users.nodes.forEach(({name}) => deleteUser(name));
-    });
-};
-
-const propertyValue = (path: string, property: string, language: string): Cypress.Chainable<string> =>
-    getNodeByPath(path, [property], language).then(result => {
-        const found = result.data.jcr.nodeByPath.properties.find((prop: {name: string}) => prop.name === property);
-        return found?.value;
-    });
+const propertyValues = (path: string, properties: string[], language: string): Cypress.Chainable<Record<string, string>> =>
+    getNodeByPath(path, properties, language).then(result => Object.fromEntries(
+        result.data.jcr.nodeByPath.properties.map((prop: {name: string; value: string}) => [prop.name, prop.value])
+    ));
 
 // The fields whose value holds a reference to another node, such as a file of an image
 const fileReferencesOf = (path: string): Cypress.Chainable<string[]> =>
@@ -87,7 +67,7 @@ describe('Translator role', () => {
     const copyFromFinnish = () => {
         getComponentByRole(Button, 'copyLanguageAction').click();
         const dialog = getComponentByRole(BaseComponent, 'copy-language-dialog');
-        // Finnish is the only translated language, so the dialog shows it as a label
+        // With a single translated language, the dialog shows a label instead of a language dropdown
         getComponentByRole(BaseComponent, 'from-language-label', dialog).should('contain', 'Finnish');
         getComponentByRole(Button, 'apply-button', dialog).click();
     };
@@ -142,6 +122,13 @@ describe('Translator role', () => {
         openInContentEditor(`${contentsPath}/${name}`, 'fi', 'content-folders/contents');
         fieldOf('smallText').isNotReadOnly();
         fieldOf('textarea').isNotReadOnly();
+
+        cy.log('In "Translate to", every field of the no target is read-only');
+        const translateEditor = TranslateEditor.visitContent(siteKey, 'sv', 'content-folders/contents', name);
+        translateEditor.getTranslateLanguageSwitcher().selectLangByValue('no');
+        translateEditor.getTranslateColumn().get().find('.moonstone-loader', {timeout: 10000}).should('not.exist');
+        translateEditor.getTranslateFields().should('have.length.greaterThan', 1)
+            .each($field => new Field(cy.wrap($field)).isReadOnly());
     });
 
     it('FT-002: a translator translates a content into their language with "Translate to"', () => {
@@ -170,10 +157,8 @@ describe('Translator role', () => {
             .type(finnish.textarea);
         translateEditor.save();
 
-        propertyValue(path, 'smallText', 'fi').should('eq', finnish.smallText);
-        propertyValue(path, 'textarea', 'fi').should('eq', finnish.textarea);
-        propertyValue(path, 'smallText', 'sv').should('eq', swedish.smallText);
-        propertyValue(path, 'textarea', 'sv').should('eq', swedish.textarea);
+        propertyValues(path, ['smallText', 'textarea'], 'fi').should('deep.eq', finnish);
+        propertyValues(path, ['smallText', 'textarea'], 'sv').should('deep.eq', swedish);
     });
 
     it('FT-003: a translator copies another language into their language', () => {
@@ -193,15 +178,17 @@ describe('Translator role', () => {
         copyFromFinnish();
         contentEditor.save();
 
-        propertyValue(path, 'text', 'no').should('eq', finnishText);
-        propertyValue(path, 'text', 'fi').should('eq', finnishText);
+        propertyValues(path, ['text'], 'no').its('text').should('eq', finnishText);
+        propertyValues(path, ['text'], 'fi').its('text').should('eq', finnishText);
     });
 
     it('FT-004: a rich text copied to another language keeps its image reference', () => {
         context.tag('multilanguage', 'translator-role', 'copy-language-file-reference', 'testrail-case-1709030');
         const name = uniqueName('richText');
         const path = `${areaPath}/${name}`;
-        const image = `<img alt="" src="/files/{workspace}/sites/${siteKey}/files/${imageName}" width="168" />`;
+        // The prefix that the rich text picker writes, with the servlet context of baseUrl
+        const contextPath = new URL(Cypress.config().baseUrl).pathname.replace(/\/$/, '');
+        const image = `<img alt="" src="${contextPath}/files/{workspace}/sites/${siteKey}/files/${imageName}" width="168" />`;
         addNode({
             parentPathOrId: areaPath,
             primaryNodeType: 'jnt:bigText',

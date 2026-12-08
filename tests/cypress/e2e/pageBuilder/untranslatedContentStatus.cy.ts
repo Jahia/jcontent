@@ -3,30 +3,10 @@
 // FT-005 is dropped at review: Page Builder always shows the noTranslation badge, so nothing turns it off.
 
 import {addNode, context, createSite, createUser, deleteUser, grantRoles, jfaker} from '@jahia/cypress';
-import gql from 'graphql-tag';
 import {ContentEditor, JContent} from '../../page-object';
+import {staleFixtures} from '../../utils/staleFixtures';
 
-const prefix = 'untranslatedStatus';
-const uniqueName = (kind: string) => `${prefix}${kind}${jfaker.string.alphanumeric({length: 8, casing: 'lower'})}`;
-
-const removeStaleFixtures = () => {
-    cy.apollo({
-        fetchPolicy: 'no-cache',
-        query: gql`query staleFixtures($sites: String!, $users: String!) {
-            jcr {
-                sites: nodesByQuery(query: $sites) { nodes { name } }
-                users: nodesByQuery(query: $users) { nodes { name } }
-            }
-        }`,
-        variables: {
-            sites: `SELECT * FROM [jnt:virtualsite] WHERE ISDESCENDANTNODE('/sites') AND LOCALNAME() LIKE '${prefix}%'`,
-            users: `SELECT * FROM [jnt:user] WHERE ISDESCENDANTNODE('/users') AND LOCALNAME() LIKE '${prefix}%'`
-        }
-    }).then(result => {
-        result.data.jcr.sites.nodes.forEach(({name}) => cy.executeGroovy('jcontent/deleteSite.groovy', {SITEKEY: name}));
-        result.data.jcr.users.nodes.forEach(({name}) => deleteUser(name));
-    });
-};
+const {uniqueName, removeStaleFixtures} = staleFixtures('untranslatedStatus');
 
 describe('Page builder - untranslated content status', {testIsolation: false}, () => {
     const siteKey = uniqueName('site');

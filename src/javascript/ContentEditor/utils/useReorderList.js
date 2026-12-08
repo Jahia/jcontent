@@ -40,6 +40,7 @@ function serializeItems(items) {
         return value;
     });
 }
+
 export function onListIndexReorder(list, dragIndex, hoverIndex) {
     const newList = [...list]; // Create a copy of the original list
     const [draggedItem] = newList.splice(dragIndex, 1); // Remove the dragged item

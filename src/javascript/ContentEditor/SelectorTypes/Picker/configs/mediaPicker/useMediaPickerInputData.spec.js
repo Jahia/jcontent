@@ -77,7 +77,8 @@ describe('useMediaPickerInputData', () => {
                 displayName: 'a cake',
                 name: 'cake',
                 path: 'placeholder.jpg',
-                thumbnail: 'placeholder.jpg?t=thumbnail2'
+                thumbnail: 'placeholder.jpg?t=thumbnail2',
+                icon: {mimeType: 'image/jpeg'}
             }]
         });
     });

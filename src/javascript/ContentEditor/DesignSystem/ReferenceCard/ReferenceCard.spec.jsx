@@ -1,10 +1,11 @@
 import React from 'react';
 
-import {Image} from '@jahia/moonstone';
+import {CardSelector, Image} from '@jahia/moonstone';
 
 import {shallowWithTheme, mount} from '@jahia/test-framework';
 import {dsGenericTheme} from '@jahia/design-system-kit';
 import {ReferenceCard} from './ReferenceCard';
+import {getIconFromMimeType} from '~/utils';
 
 describe('reference card empty', () => {
     let defaultProps;
@@ -72,6 +73,30 @@ describe('reference card filled', () => {
         expect(cmp.find('img').props().src).toBe(
             defaultProps.fieldData.thumbnail
         );
+    });
+
+    it('should display the thumbnail element that a picker config of another module gives', () => {
+        defaultProps.fieldData.thumbnail = <Image data-sel-role="legacy-thumbnail"/>;
+        const cmp = mount(<ReferenceCard {...defaultProps}/>);
+
+        expect(cmp.find(CardSelector).prop('thumbnail')).toBe(defaultProps.fieldData.thumbnail);
+    });
+
+    it('should build the icon of a mime type when there is no thumbnail', () => {
+        defaultProps.fieldData.thumbnail = undefined;
+        defaultProps.fieldData.icon = {mimeType: 'application/pdf'};
+        const cmp = mount(<ReferenceCard {...defaultProps}/>);
+
+        const {type, props} = getIconFromMimeType('application/pdf');
+        expect(cmp.find(CardSelector).prop('thumbnail')).toMatchObject({type, props});
+    });
+
+    it('should build the icon of a node when there is no thumbnail', () => {
+        defaultProps.fieldData.thumbnail = undefined;
+        defaultProps.fieldData.icon = {node: {path: '/sites/a/cake', primaryNodeType: {name: 'jnt:article', icon: 'anUrl'}}};
+        const cmp = mount(<ReferenceCard {...defaultProps}/>);
+
+        expect(cmp.find('img').props().src).toBe('anUrl.png');
     });
 
     it('should display the name part from field data', () => {

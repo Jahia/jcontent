@@ -9,11 +9,23 @@ export function onListIndexReorder(list, dragIndex, hoverIndex) {
     return newList;
 }
 
-function makeDragItems(items) {
+function groupByKey(entries, keyOf, valueOf) {
+    const groups = new Map();
+    entries.forEach((entry, index) => {
+        const key = keyOf(entry, index);
+        groups.set(key, [...(groups.get(key) ?? []), valueOf(entry)]);
+    });
+    return groups;
+}
+
+// An item takes the id of a previous drag item with the same key, and a new key takes a new id
+function makeDragItems(items, keys, previous = []) {
+    const idsByKey = groupByKey(previous, ({key}) => key, ({id}) => id);
     return items.map((item, index) => ({
         item,
         index,
-        id: uniqueId()
+        key: keys?.[index],
+        id: (keys && idsByKey.get(keys[index])?.shift()) ?? uniqueId()
     }));
 }
 
@@ -23,27 +35,46 @@ function updateDragItems(items, reorderedItems) {
     });
 }
 
+function refreshDragItems(reorderedItems, items, keys) {
+    const itemsByKey = groupByKey(items, (item, index) => keys[index], item => item);
+    return reorderedItems.map(dragItem => ({...dragItem, item: itemsByKey.get(dragItem.key)?.shift() ?? dragItem.item}));
+}
+
+function haveSameKeys(keys, previousKeys) {
+    return Boolean(previousKeys) && keys.length === previousKeys.length && keys.every((key, index) => key === previousKeys[index]);
+}
+
+function getOptions(settleOrOptions) {
+    return typeof settleOrOptions === 'function' ? {settle: settleOrOptions} : (settleOrOptions ?? {});
+}
+
 /**
  * Custom hook to manage the reordering of a list of items.
  * It initializes the list with drag items and provides functions to handle reordering and resetting the list.
+ * With getKey, the drag id of an item follows its key, and the items whose keys are unchanged show their latest
+ * contents in the order of the drag. Without getKey, the ids follow the positions, and a change of length resets them.
  * @param {array} items    array of items to be reordered
- * @param {function} [settle]    given the drag items before and after a hover reorder, returns the drag items to show
+ * @param {function|object} [settleOrOptions]    the settle function, or an object with these properties:
+ * @param {function} [settleOrOptions.settle]    given the drag items before and after a hover reorder, returns the drag items to show
+ * @param {function} [settleOrOptions.getKey]    given an item and its index, returns the key that identifies the item
  * @returns {object}    object containing the reordered items, handleReorder function, and reset function
  */
-export function useReorderList(items, settle) {
-    // Note the use of serialization to detect changes in the items array
-    // this is necessary to avoid unnecessary re-renders when the items array is the same, because formik values are not stable
-    const itemsRef = useRef({items, serialized: JSON.stringify(items)});
-    const currentItemsSerialized = JSON.stringify(items);
+export function useReorderList(items, settleOrOptions) {
+    const {settle, getKey} = getOptions(settleOrOptions);
+    const keys = getKey ? items.map(getKey) : null;
+    // Without a key, only the contents tell a change, because Formik does not keep the same values between two renders
+    const fingerprint = getKey ? null : JSON.stringify(items);
+    const sourceRef = useRef({items, keys, fingerprint});
 
-    const [reorderedItems, setReorderedItems] = useState(makeDragItems(items));
+    const [reorderedItems, setReorderedItems] = useState(() => makeDragItems(items, keys));
     const settleRef = useRef(settle);
     settleRef.current = settle;
+    const latestRef = useRef({items, keys});
+    latestRef.current = {items, keys};
 
     const reset = useCallback(() => {
-        setReorderedItems(makeDragItems(items));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentItemsSerialized]);
+        setReorderedItems(makeDragItems(latestRef.current.items, latestRef.current.keys));
+    }, []);
 
     const handleReorder = useCallback((dragIndex, hoverIndex) => {
         setReorderedItems(prevItems => {
@@ -52,24 +83,26 @@ export function useReorderList(items, settle) {
         });
     }, []);
 
-    if (currentItemsSerialized !== itemsRef.current.serialized) {
-        /*
-        The significance of this check is to have latest values available immediately, without an extra render
-         */
+    const source = sourceRef.current;
+    const hasChanged = getKey ? !haveSameKeys(keys, source.keys) : fingerprint !== source.fingerprint;
+    if (hasChanged) {
+        // Set during the render, so that this render already shows the latest items
         let newReorderedItems;
-        if (itemsRef.current.items.length === items.length) {
+        if (getKey) {
+            newReorderedItems = makeDragItems(items, keys, reorderedItems);
+        } else if (source.items.length === items.length) {
             newReorderedItems = updateDragItems(items, reorderedItems);
         } else {
-            newReorderedItems = makeDragItems(items);
+            newReorderedItems = makeDragItems(items, null);
         }
 
         setReorderedItems(newReorderedItems);
-        itemsRef.current = {items, serialized: currentItemsSerialized};
+        sourceRef.current = {items, keys, fingerprint};
         return {reorderedItems: newReorderedItems, handleReorder, reset};
     }
 
     return {
-        reorderedItems,
+        reorderedItems: getKey ? refreshDragItems(reorderedItems, items, keys) : reorderedItems,
         handleReorder,
         reset
     };

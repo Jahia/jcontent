@@ -53,6 +53,7 @@ export {FieldContainer} from '~/ContentEditor/editorTabs/EditPanelContent/FormBu
 export {filterFieldSets} from '~/ContentEditor/editorTabs/EditPanelContent/FormBuilder/Sections/filterFieldSets';
 export {resolveSelectorType} from '~/ContentEditor/SelectorTypes/resolveSelectorType';
 export {EditPanelLanguageSwitcher} from '~/ContentEditor/ContentEditor/EditPanel/EditPanelLanguageSwitcher';
+export {CloseConfirmationDialog} from '~/ContentEditor/CloseConfirmationDialog';
 export {adaptPropertyValue, useEditFormDefinition} from '~/ContentEditor/ContentEditor/useEditFormDefinition';
 export {useCreateFormDefinition} from '~/ContentEditor/ContentEditor/useCreateFormDefinition';
 export {EditPanelContent} from '~/ContentEditor/editorTabs/EditPanelContent/EditPanelContent';

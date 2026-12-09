@@ -211,6 +211,17 @@ describe('useReorderList', () => {
             expect(ids().filter(id => before.includes(id))).toEqual([]);
         });
 
+        it('should reset to the order of the values with new ids', () => {
+            render(['x', 'y']);
+            const before = ids();
+            act(() => hook.handleReorder(0, 1));
+
+            act(() => hook.reset());
+
+            expect(hook.reorderedItems.map(({item}) => item)).toEqual(['x', 'y']);
+            expect(ids().filter(id => before.includes(id))).toEqual([]);
+        });
+
         it('should still take settle as its second argument', () => {
             const settle = jest.fn(previous => previous);
             render(['x', 'y'], settle);

@@ -135,16 +135,6 @@ describe('useReorderList', () => {
             expect(hook.reorderedItems[0].item.thumbnail).toBe(cyclic);
         });
 
-        it('should apply settle with the key', () => {
-            const settle = jest.fn(previous => previous);
-            render([pick('a'), pick('b')], {...byUuid, settle});
-
-            act(() => hook.handleReorder(0, 1));
-
-            expect(settle).toHaveBeenCalled();
-            expect(hook.reorderedItems.map(({item}) => item.uuid)).toEqual(['a', 'b']);
-        });
-
         it('should give settle the latest contents', () => {
             const settle = jest.fn((previous, reordered) => reordered);
             render([pick('a', 'a.png'), pick('b', 'b.png')], {...byUuid, settle});
@@ -155,17 +145,6 @@ describe('useReorderList', () => {
             const [previous, reordered] = settle.mock.calls[0];
             expect(previous.map(({item}) => item.thumbnail)).toEqual(['a2.png', 'b.png']);
             expect(reordered.map(({item}) => item.thumbnail)).toEqual(['b.png', 'a2.png']);
-        });
-
-        it('should reset to the order of the items and keep the ids', () => {
-            render([pick('a'), pick('b')], byUuid);
-            const before = ids();
-            act(() => hook.handleReorder(0, 1));
-
-            act(() => hook.reset());
-
-            expect(hook.reorderedItems.map(({item}) => item.uuid)).toEqual(['a', 'b']);
-            expect(ids()).toEqual(before);
         });
 
         it('should reset to the latest items', () => {

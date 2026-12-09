@@ -1,6 +1,6 @@
 import {useDrag, useDrop} from 'react-dnd';
 import {useCallback, useRef, useState} from 'react';
-import {uniqueId} from 'lodash';
+import {isEqual, uniqueId} from 'lodash';
 
 export function onListIndexReorder(list, dragIndex, hoverIndex) {
     const newList = [...list]; // Create a copy of the original list
@@ -9,18 +9,10 @@ export function onListIndexReorder(list, dragIndex, hoverIndex) {
     return newList;
 }
 
-function groupByKey(entries, keyOf, valueOf) {
-    const groups = new Map();
-    entries.forEach((entry, index) => {
-        const key = keyOf(entry, index);
-        groups.set(key, [...(groups.get(key) ?? []), valueOf(entry)]);
-    });
-    return groups;
-}
-
 // An item takes the id of a previous drag item with the same key, and a new key takes a new id
 function makeDragItems(items, keys, previous = []) {
-    const idsByKey = groupByKey(previous, ({key}) => key, ({id}) => id);
+    const idsByKey = new Map();
+    previous.forEach(({key, id}) => idsByKey.set(key, [...(idsByKey.get(key) ?? []), id]));
     return items.map((item, index) => ({
         item,
         index,
@@ -39,10 +31,6 @@ function updateDragItems(items, reorderedItems) {
 // While the keys are unchanged, the item at the slot of a drag item has its key, even when keys repeat
 function refreshDragItems(reorderedItems, items) {
     return reorderedItems.map(dragItem => ({...dragItem, item: items[dragItem.slot] ?? dragItem.item}));
-}
-
-function haveSameKeys(keys, previousKeys) {
-    return Boolean(previousKeys) && keys.length === previousKeys.length && keys.every((key, index) => key === previousKeys[index]);
 }
 
 function getOptions(settleOrOptions) {
@@ -71,24 +59,24 @@ export function useReorderList(items, settleOrOptions) {
     const [reorderedItems, setReorderedItems] = useState(() => makeDragItems(items, keys));
     const settleRef = useRef(settle);
     settleRef.current = settle;
-    const latestRef = useRef({items, keys});
-    latestRef.current = {items, keys};
 
     const reset = useCallback(() => {
-        setReorderedItems(previous => makeDragItems(latestRef.current.items, latestRef.current.keys, previous));
+        setReorderedItems(previous => makeDragItems(sourceRef.current.items, sourceRef.current.keys, previous));
     }, []);
 
     const handleReorder = useCallback((dragIndex, hoverIndex) => {
         setReorderedItems(storedItems => {
             // Settle reads the latest contents, as the list shows them
-            const prevItems = latestRef.current.keys ? refreshDragItems(storedItems, latestRef.current.items) : storedItems;
+            const {items: latestItems, keys: latestKeys} = sourceRef.current;
+            const prevItems = latestKeys ? refreshDragItems(storedItems, latestItems) : storedItems;
             const reordered = onListIndexReorder(prevItems, dragIndex, hoverIndex);
             return (settleRef.current ? settleRef.current(prevItems, reordered) : reordered).map((item, index) => ({...item, index}));
         });
     }, []);
 
     const source = sourceRef.current;
-    const hasChanged = getKey ? !haveSameKeys(keys, source.keys) : fingerprint !== source.fingerprint;
+    const hasChanged = getKey ? !isEqual(keys, source.keys) : fingerprint !== source.fingerprint;
+    sourceRef.current = {items, keys, fingerprint};
     if (hasChanged) {
         // Set during the render, so that this render already shows the latest items
         let newReorderedItems;
@@ -101,7 +89,6 @@ export function useReorderList(items, settleOrOptions) {
         }
 
         setReorderedItems(newReorderedItems);
-        sourceRef.current = {items, keys, fingerprint};
         return {reorderedItems: newReorderedItems, handleReorder, reset};
     }
 

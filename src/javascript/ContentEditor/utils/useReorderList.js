@@ -51,7 +51,7 @@ function getOptions(settleOrOptions) {
  */
 export function useReorderList(items, settleOrOptions) {
     const {settle, getKey} = getOptions(settleOrOptions);
-    const keys = getKey ? items.map(getKey) : null;
+    const keys = getKey ? items.map((item, index) => getKey(item, index)) : null;
     // Without a key, only the contents tell a change, because Formik does not keep the same values between two renders
     const fingerprint = getKey ? null : JSON.stringify(items);
     const sourceRef = useRef({items, keys, fingerprint});

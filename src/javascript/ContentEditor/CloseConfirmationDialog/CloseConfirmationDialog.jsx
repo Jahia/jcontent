@@ -7,7 +7,7 @@ import {SaveButton} from './SaveButton';
 import styles from './CloseConfirmationDialog.scss';
 import {useContentEditorContext} from '~/ContentEditor/contexts/ContentEditor';
 
-export const CloseConfirmationDialog = React.memo(({isOpen, onCloseDialog, actionCallback}) => {
+export const CloseConfirmationDialog = React.memo(({isOpen, onCloseDialog, actionCallback, title, message}) => {
     const {t} = useTranslation('jcontent');
     const {mode} = useContentEditorContext();
     const titleKey = `jcontent:label.contentEditor.edit.action.goBack.${mode}.title`;
@@ -26,11 +26,11 @@ export const CloseConfirmationDialog = React.memo(({isOpen, onCloseDialog, actio
             onClose={onCloseDialog}
         >
             <DialogTitle id="alert-dialog-slide-title">
-                {t(titleKey)}
+                {title ?? t(titleKey)}
             </DialogTitle>
             <DialogContent className={styles.dialogContent}>
                 <Typography>
-                    {t(messageKey)}
+                    {message ?? t(messageKey)}
                 </Typography>
             </DialogContent>
             <DialogActions>
@@ -60,5 +60,8 @@ CloseConfirmationDialog.displayName = 'CloseConfirmationDialog';
 CloseConfirmationDialog.propTypes = {
     isOpen: PropTypes.bool.isRequired,
     actionCallback: PropTypes.func.isRequired,
-    onCloseDialog: PropTypes.func.isRequired
+    onCloseDialog: PropTypes.func.isRequired,
+    // Translated texts of a caller whose action does not close the editor. Each defaults to the text of a close.
+    title: PropTypes.string,
+    message: PropTypes.string
 };

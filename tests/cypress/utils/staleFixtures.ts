@@ -1,7 +1,6 @@
 import {deleteRole, deleteUser, jfaker} from '@jahia/cypress';
 import gql from 'graphql-tag';
 
-// The sites, users and roles of a spec start with its prefix, so the next run removes what a failed run left behind
 export const staleFixtures = (prefix: string) => ({
     uniqueName: (kind: string) => `${prefix}${kind}${jfaker.string.alphanumeric({length: 8, casing: 'lower'})}`,
     removeStaleFixtures: () => {

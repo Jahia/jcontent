@@ -165,7 +165,8 @@ describe('Translator role', () => {
         context.tag('multilanguage', 'translator-role', 'copy-language', 'testrail-case-1709030');
         const name = uniqueName('richText');
         const path = `${contentsPath}/${name}`;
-        const finnishText = `<p>${jfaker.lorem.sentence({safe: true})}</p>`;
+        // CKEditor ends each block with a line break, so the copy saves this value whether Save comes before or after the editor rewrites it
+        const finnishText = `<p>${jfaker.lorem.sentence({safe: true})}</p>\n`;
         addNode({
             parentPathOrId: contentsPath,
             primaryNodeType: 'jnt:bigText',

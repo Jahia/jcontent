@@ -75,8 +75,15 @@ describe('Roles tabs', () => {
         roleSection(tab, role).find('button').contains('Add new users').click();
         cy.get('#JahiaGxtUserGroupSelect .indigo-search-input', {timeout: 30000}).type(user, {force: true});
         cy.get('#JahiaGxtUserGroupSelect .indigo-search-button button').click({force: true});
-        cy.contains('#JahiaGxtUserGroupSelect .x-grid3-row', user, {timeout: 30000}).find('td').first().click({force: true});
+        // The picker opens on every user, and the search reloads the grid, which drops a selection made before
+        cy.get('#JahiaGxtUserGroupSelect .x-grid3-row', {timeout: 30000}).should($rows => {
+            expect($rows, `rows of the search for ${user}`).to.have.length.greaterThan(0);
+            expect($rows.toArray().every(row => row.innerText.includes(user)), `rows of the search for ${user}`).to.eq(true);
+        });
+        cy.contains('#JahiaGxtUserGroupSelect .x-grid3-row', user).find('td').first().click({force: true});
+        cy.contains('#JahiaGxtUserGroupSelect .x-grid3-row', user).should('have.class', 'x-grid3-row-selected');
         cy.contains('#JahiaGxtUserGroupSelect button', /^Add$/).click();
+        shouldList(tab, role, user);
     };
 
     const save = () => {

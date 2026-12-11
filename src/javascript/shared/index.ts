@@ -49,7 +49,18 @@ export {ContentEditorApiContext, ContentEditorApiContextProvider, useContentEdit
 export {ContentEditorSectionContext, ContentEditorSectionContextProvider, useContentEditorSectionContext} from '~/ContentEditor/contexts/ContentEditorSection';
 export {ButtonRenderer, ButtonRendererNoLabel, ButtonRendererShortLabel, checkIfValuesAreDifferent, decodeSystemName, encodeJCRPath, encodeSystemName, extractRangeConstraints, fieldValueHasChanged, getButtonRenderer, getCapitalized, getChildrenOrder, getDataToMutate, getDynamicFieldSetNameOfField, getDynamicFieldSets, getFields, getNodeTypeIcon, getValuePropName, isDirty, onDirectionalReorder, onListIndexReorder, propertyHasChanged, useKeydownListener, useReorderDrag, useReorderDrop, useReorderList, useSwitchLanguage} from '~/ContentEditor/utils';
 export {FormBuilder} from '~/ContentEditor/editorTabs/EditPanelContent/FormBuilder/FormBuilder';
+export {FieldContainer} from '~/ContentEditor/editorTabs/EditPanelContent/FormBuilder/Field/Field.container';
+export {filterFieldSets} from '~/ContentEditor/editorTabs/EditPanelContent/FormBuilder/Sections/filterFieldSets';
+export {resolveSelectorType} from '~/ContentEditor/SelectorTypes/resolveSelectorType';
 export {EditPanelLanguageSwitcher} from '~/ContentEditor/ContentEditor/EditPanel/EditPanelLanguageSwitcher';
+// The "Unsaved changes" dialog, for a module whose Content Editor action discards or overwrites
+// the edits of the form. Render it inside the edit form: its Save button reads the Formik context
+// and the Content Editor context. Open it only when `isDirty(formik, i18nContext)` is true, and
+// call `formik.validateForm()` first: the form does not validate on change, and Save stays
+// enabled on stale errors, then fails without calling `actionCallback`. `actionCallback` gets
+// `{discard: true}` after Discard, and the saved data after Save. `title` and `message` replace
+// the texts of a close, for an action that does not close the editor.
+export {CloseConfirmationDialog} from '~/ContentEditor/CloseConfirmationDialog';
 export {adaptPropertyValue, useEditFormDefinition} from '~/ContentEditor/ContentEditor/useEditFormDefinition';
 export {useCreateFormDefinition} from '~/ContentEditor/ContentEditor/useCreateFormDefinition';
 export {EditPanelContent} from '~/ContentEditor/editorTabs/EditPanelContent/EditPanelContent';

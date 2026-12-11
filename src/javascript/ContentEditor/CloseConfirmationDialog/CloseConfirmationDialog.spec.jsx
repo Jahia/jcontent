@@ -51,6 +51,19 @@ describe('CloseConfirmationDialog', () => {
         expect(cmp.debug()).toContain('translated_');
     });
 
+    it('should show the title and the message of the caller in place of the default ones', () => {
+        const cmp = shallowWithTheme(
+            <CloseConfirmationDialog {...defaultProps} title="Unsaved changes" message="Save them before the restore?"/>,
+            {},
+            dsGenericTheme
+        ).dive();
+
+        expect(cmp.debug()).toContain('Unsaved changes');
+        expect(cmp.debug()).toContain('Save them before the restore?');
+        expect(cmp.debug()).not.toContain('goBack.undefined.title');
+        expect(cmp.debug()).not.toContain('goBack.undefined.message');
+    });
+
     it('should show dialog confirmation when open is true', () => {
         defaultProps.isOpen = true;
 

@@ -189,6 +189,10 @@
 
 [cent:noDefaultView] > jnt:content, mix:title, jmix:basicContent, jmix:editorialContent
 
+// A main resource with a content template (from jcontent-test-template), a default view and a cm view, for the
+// preview tests of jcontent#2883
+[cent:mainResourceWithCmView] > jnt:content, jmix:mainResource, mix:title, jmix:basicContent, jmix:editorialContent
+
 [cent:dependentProperties] > jnt:content, jmix:list, jmix:renderableList, jmix:queryContent, mix:title, jmix:cache
  - j:type (string, choicelist[subnodetypes = 'jnt:page,jmix:basicContent,jmix:editorialContent,jmix:retrievableContent']) indexed=no mandatory
  - j:subNodesView (string, choicelist[templates=subnodes,dependentProperties='j:type']) nofulltext
@@ -210,6 +214,133 @@
 - longReq (long) mandatory
 - longOpenLower (long) < '(0,)'
 - longOpenUpper (long) < '(,10]'
+
+[cemix:commonLink] mixin
+ - linkLabel (string) i18n
+ - linkType (string, choicelist[myLinkTypeInitializer]) = 'internalLink'
+
+[cemix:internalLink] > jmix:templateMixin mixin
+ extends = cemix:commonLink
+ - internalLink (weakreference)
+
+[cemix:externalLink] > jmix:templateMixin mixin
+ extends = cemix:commonLink
+ - externalLink (string) mandatory
+
+[cent:nodetypeVanilla] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:mixinExtendWithLink] > cemix:commonLink mixin
+ extends = cent:nodetypeVanilla
+
+// A plain mixin, not a template one, that extends the base of cemix:mixinExtendWithLink:
+// cent:nodetypeVanilla must not offer it, since nothing ties its switch to cemix:mixinExtendWithLink.
+[cemix:linkSeo] mixin
+ extends = cemix:commonLink
+ - seoTitle (string)
+
+// Bad form, for one test only: cemix:invalidInheritAndExtend is a template mixin that inherits
+// cemix:invalidInheritAndExtendBase and extends it, which docs/concepts/editor-form-fields.md tells
+// authors to avoid. Reaching it must not take away the switch of its base, the only way to turn the base
+// on. The types hang off a node type of their own, so no other test sees them, and no other type here
+// inherits the mixin it extends.
+[cent:invalidInheritAndExtendTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:invalidInheritAndExtendBase] mixin
+ extends = cent:invalidInheritAndExtendTest
+ - baseText (string)
+
+[cemix:invalidInheritAndExtend] > jmix:templateMixin, cemix:invalidInheritAndExtendBase mixin
+ extends = cemix:invalidInheritAndExtendBase
+
+// A node type that no mixin extends: a node of it gets cemix:commonLink as an applied mixin, and the
+// choicelist of cemix:commonLink must still turn on cemix:internalLink or cemix:externalLink.
+[cent:appliedMixinTest] > jnt:content, mix:title, jmix:basicContent
+
+// A chain of template mixins that loops: cemix:templateChainFirst extends the base, and
+// cemix:templateChainSecond extends cemix:templateChainFirst, which also extends it back. The form must
+// reach the second member, two levels below the base, and must stop on the loop.
+[cent:templateChainTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:templateChainBase] mixin
+ extends = cent:templateChainTest
+ - chainBaseText (string)
+
+[cemix:templateChainFirst] > jmix:templateMixin mixin
+ extends = cemix:templateChainBase, cemix:templateChainSecond
+ - chainFirstText (string)
+
+[cemix:templateChainSecond] > jmix:templateMixin mixin
+ extends = cemix:templateChainFirst
+ - chainSecondText (string)
+
+// The shapes of chain below hang off node types of their own, so the forms of the types above do not change.
+// Two supertype levels between the applied mixin and cemix:commonLink, which holds the choicelist.
+[cent:deepChainTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:deepLinkMid] > cemix:commonLink mixin
+
+[cemix:deepLinkable] > cemix:deepLinkMid mixin
+ extends = cent:deepChainTest
+
+// The template mixins extend the applied mixin, not the supertype that holds the choicelist.
+[cent:midChainTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:midLinkBase] mixin
+ - midLinkType (string, choicelist[addMixinValues='internalLink=cemix:midInternal,externalLink=cemix:midExternal'])
+
+[cemix:midLinkable] > cemix:midLinkBase mixin
+ extends = cent:midChainTest
+
+[cemix:midInternal] > jmix:templateMixin mixin
+ extends = cemix:midLinkable
+ - midInternalRef (weakreference)
+
+[cemix:midExternal] > jmix:templateMixin mixin
+ extends = cemix:midLinkable
+ - midExternalUrl (string)
+
+// A choicelist inside a template mixin turns on a second level of template mixins.
+[cent:nestedChoiceTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:nestedLinkBase] mixin
+ - nestedLinkType (string, choicelist[addMixinValues='internalLink=cemix:nestedInternal,externalLink=cemix:nestedExternal'])
+
+[cemix:nestedLinkable] > cemix:nestedLinkBase mixin
+ extends = cent:nestedChoiceTest
+
+[cemix:nestedInternal] > jmix:templateMixin mixin
+ extends = cemix:nestedLinkBase
+ - nestedInternalRef (weakreference)
+
+[cemix:nestedExternal] > jmix:templateMixin mixin
+ extends = cemix:nestedLinkBase
+ - nestedExternalUrl (string)
+ - nestedTarget (string, choicelist[addMixinValues='self=cemix:nestedTargetSelf,blank=cemix:nestedTargetBlank'])
+
+[cemix:nestedTargetSelf] > jmix:templateMixin mixin
+ extends = cemix:nestedExternal
+ - selfNote (string)
+
+[cemix:nestedTargetBlank] > jmix:templateMixin mixin
+ extends = cemix:nestedExternal
+ - blankRel (string)
+
+// A multiple choicelist: each selected value turns on its own template mixin.
+[cent:multipleChoiceTest] > jnt:content, mix:title, jmix:basicContent
+
+[cemix:featureBase] mixin
+ - features (string, choicelist[addMixinValues='a=cemix:featureA,b=cemix:featureB']) multiple
+
+[cemix:featureLinkable] > cemix:featureBase mixin
+ extends = cent:multipleChoiceTest
+
+[cemix:featureA] > jmix:templateMixin mixin
+ extends = cemix:featureBase
+ - featureAText (string)
+
+[cemix:featureB] > jmix:templateMixin mixin
+ extends = cemix:featureBase
+ - featureBText (string)
 
 // Regression test types for jahia-private#4940:
 // jmix:templateMixin with NO visible properties must still be applied via addMixin choicelist
@@ -406,3 +537,8 @@
 // jmix:visuallyEditable ships with Jahia 8.2.4.0.
 [cent:visuallyEditable] > jnt:content, jmix:visuallyEditable, jmix:basicContent, jmix:editorialContent, jmix:visibleInContentTree, mix:title
  + * (cent:childObject1)
+
+[cent:passwordFields] > jnt:content, jmix:basicContent, jmix:editorialContent
+ - label (string)
+ - secret (string,text[password]) indexed=no
+ - multiSecret (string,text[password]) multiple indexed=no

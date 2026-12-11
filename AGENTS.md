@@ -8,6 +8,15 @@ These instructions apply to every Copilot request in this repository. Follow the
 - Package manager is **Yarn 4** (see `packageManager` in `package.json`). Use `yarn`, never `npm`, when suggesting commands.
 - Always run the appropriate linter/formatter mentally before producing code; the produced code MUST pass `yarn lint` with zero warnings.
 
+## Packages (`packages/*`)
+
+`packages/*` is a Yarn workspace. The goal is to move the code of `src/javascript/` into packages with clear boundaries, one step at a time.
+
+- A package exposes its API through the `exports` map of its `package.json`. Other code imports it by name (`import {graphql} from 'gql'`), never by a path into it (`gql/src/…`, `../packages/gql/…`).
+- A package may import another package if no cycle appears, and declares it in the `dependencies` of its `package.json` as `"<name>": "workspace:*"`. The root `build` orders the packages by these declarations. A package never imports `src/`: no `~/` alias, no relative path out of `packages/<name>/`.
+- Move leaves first. A leaf is a set of files of `src/javascript/` that move together, such as a component with its stylesheet and its queries. Each import of each file of the set targets a file of the same set, a package or an external library: no `~/` import, and no relative import of a file outside the set. Check the imports of every file of a candidate before you extract it.
+- Leave the existing webpack aliases into `packages/*/dist`, such as `editframe-styles/scoped.css`, as they are. They are needed today, and the move from webpack to Vite removes them.
+
 ## JavaScript / JSX style
 
 The repo extends `@jahia/eslint-config` (`.eslintrc.json`). Key rules to always honor:
@@ -44,7 +53,8 @@ The repo extends `@jahia/eslint-config` (`.eslintrc.json`). Key rules to always 
 
 ## GraphQL
 
-- Place queries/mutations in `*.gql-queries.js` files using `gql` from `graphql-tag`.
+- New queries use the typed `graphql` from `gql`, in a `*.gql-queries.ts` file. The files that still import `gql` from `graphql-tag` move when they change.
+- A fragment of `@jahia/data-helper` is typed with gql.tada too, and composes like any typed fragment: `graphql(query, [PredefinedFragments.nodeCacheRequiredFields.gql])`, never `${…}` inside the query.
 - Refetch logic uses `setRefetcher` / `unsetRefetcher` from `~/JContent/JContent.refetches`.
 
 ## Java GraphQL API

@@ -70,7 +70,7 @@ const getSimpleElement = (field, error, notFound, t, pickerConfig, fieldData, se
 };
 
 const MultipleElement = ({fieldData, field, setValue, onValueMove, onFieldRemove, t, setDialogOpen, isDialogOpen}) => {
-    const {handleReorder, reorderedItems, reset} = useReorderList(fieldData);
+    const {handleReorder, reorderedItems, reset} = useReorderList(fieldData, {getKey: item => item.uuid});
     const handleReorderDropped = () => {
         // Once reorder is finalized, commit to formik
         setValue(reorderedItems.map(({item}) => item.uuid));

@@ -41,4 +41,16 @@ describe('DraggableReference component', () => {
 
         expect(cmp.find('ReferenceCard').props().fieldData.displayName).toBe(child.displayName);
     });
+
+    it('should give the card the node of its icon, not a rendered icon', () => {
+        const cmp = shallowWithTheme(
+            <DraggableReference child={child}/>,
+            {},
+            dsGenericTheme
+        );
+
+        const {fieldData} = cmp.find('ReferenceCard').props();
+        expect(fieldData.thumbnail).toBeUndefined();
+        expect(fieldData.icon).toEqual({node: child});
+    });
 });

@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import {CardSelector, Chip, EmptyCardSelector} from '@jahia/moonstone';
 import styles from './ReferenceCard.scss';
 import clsx from 'clsx';
+import {getIconFromMimeType, getIconFromNode} from '~/utils';
 
 const getThumbnailType = type => {
     if (typeof type === 'undefined') {
@@ -14,6 +15,19 @@ const getThumbnailType = type => {
     }
 
     return 'icon';
+};
+
+// A picker config of another module can still give a rendered element as thumbnail
+const getThumbnail = ({thumbnail, icon}) => {
+    if (thumbnail) {
+        return thumbnail;
+    }
+
+    if (typeof icon?.mimeType === 'string') {
+        return getIconFromMimeType(icon.mimeType);
+    }
+
+    return icon?.node ? getIconFromNode(icon.node) : undefined;
 };
 
 const ReferenceCardCmp = ({
@@ -52,7 +66,7 @@ const ReferenceCardCmp = ({
                 id={id}
                 className={clsx(styles.referenceCard, {[styles.referenceCard_hasClick]: typeof onClick === 'function'}, className)}
                 thumbnailType={getThumbnailType(fieldData.type)}
-                thumbnail={fieldData.thumbnail}
+                thumbnail={getThumbnail(fieldData)}
                 displayName={fieldData.displayName}
                 chips={fieldData.type && [<Chip key={fieldData.name} data-sel-referenceCard-type color="accent" label={fieldData.type}/>]}
                 systemName={fieldData.name}
@@ -100,6 +114,10 @@ ReferenceCardCmp.propTypes = {
     onClick: PropTypes.func,
     fieldData: PropTypes.shape({
         thumbnail: PropTypes.oneOfType([PropTypes.string, PropTypes.element]),
+        icon: PropTypes.oneOfType([
+            PropTypes.shape({mimeType: PropTypes.string.isRequired}),
+            PropTypes.shape({node: PropTypes.object.isRequired})
+        ]),
         displayName: PropTypes.string.isRequired,
         type: PropTypes.string,
         name: PropTypes.string,

@@ -169,7 +169,8 @@ export const ContentTree = ({setPathAction, openPathAction, closePathAction, ite
     const ulScrollRef = useRef(0);
     const dataRef = useRef(null);
     // A state, not a ref: VirtualTreeView renders again with the element once the div is attached
-    const [scrollElement, mainRef] = useState(null);
+    const [scrollElement, setScrollElement] = useState(null);
+    const mainRef = setScrollElement;
 
     if (openPaths && openPaths.findIndex(p => p === rootPath) === -1) {
         openPaths.push(rootPath);

@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useCallback, useMemo} from 'react';
+import React, {useEffect, useRef, useCallback, useMemo, useState} from 'react';
 import PropTypes from 'prop-types';
 import {shallowEqual, useDispatch, useSelector} from 'react-redux';
 import {displayName, lockInfo, operationSupport, useNodeInfo, useTreeEntries} from '@jahia/data-helper';
@@ -114,19 +114,18 @@ ItemComponent.propTypes = {
 const TREE_ITEM_SIZE = 32;
 
 // Owns the scroll state, so that a scroll re-renders the visible rows only, not the tree query of ContentTree
-const VirtualTreeView = ({entries, treeRef, convertOptions, onContainerContextMenu, ...treeViewProps}) => {
-    const mainRef = useRef(null);
+const VirtualTreeView = ({entries, scrollElement, treeRef, convertOptions, ...treeViewProps}) => {
     const indexByPath = useMemo(() => getIndexByPath(entries), [entries]);
     const rangeExtractor = useCallback(range => withAncestorIndexes(defaultRangeExtractor(range), entries, indexByPath), [entries, indexByPath]);
 
     const rowVirtualizer = useVirtualizer({
         count: entries?.length,
         estimateSize: () => TREE_ITEM_SIZE,
-        getScrollElement: () => mainRef.current,
+        getScrollElement: () => scrollElement,
         rangeExtractor,
         measureElement:
-            typeof window !== 'undefined' &&
-            navigator.userAgent.indexOf('Firefox') === -1 ?
+            globalThis.window !== undefined &&
+            !navigator.userAgent.includes('Firefox') ?
                 element => element?.getBoundingClientRect().height :
                 undefined,
         overscan: 10
@@ -139,30 +138,24 @@ const VirtualTreeView = ({entries, treeRef, convertOptions, onContainerContextMe
     });
 
     return (
-        <div ref={mainRef}
-             data-cm-role="navtree-holder"
-             style={{height: '100%', overflow: 'auto'}}
-             onContextMenu={onContainerContextMenu}
-        >
-            <TreeView ref={treeRef}
-                      isPadVirtualizedRow
-                      itemComponent={ItemComponent}
-                      style={{
-                          height: `${rowVirtualizer.getTotalSize()}px`, // Tells scrollbar how big the table is
-                          position: 'relative' // Needed for absolute positioning of rows
-                      }}
-                      data={data}
-                      {...treeViewProps}
-            />
-        </div>
+        <TreeView ref={treeRef}
+                  isPadVirtualizedRow
+                  itemComponent={ItemComponent}
+                  style={{
+                      height: `${rowVirtualizer.getTotalSize()}px`, // Tells scrollbar how big the table is
+                      position: 'relative' // Needed for absolute positioning of rows
+                  }}
+                  data={data}
+                  {...treeViewProps}
+        />
     );
 };
 
 VirtualTreeView.propTypes = {
     entries: PropTypes.array,
+    scrollElement: PropTypes.object,
     treeRef: PropTypes.func,
-    convertOptions: PropTypes.object,
-    onContainerContextMenu: PropTypes.func
+    convertOptions: PropTypes.object
 };
 
 // eslint-disable-next-line complexity
@@ -175,6 +168,8 @@ export const ContentTree = ({setPathAction, openPathAction, closePathAction, ite
     const ulRef = useRef(null);
     const ulScrollRef = useRef(0);
     const dataRef = useRef(null);
+    // A state, not a ref: VirtualTreeView renders again with the element once the div is attached
+    const [scrollElement, mainRef] = useState(null);
 
     if (openPaths && openPaths.findIndex(p => p === rootPath) === -1) {
         openPaths.push(rootPath);
@@ -255,50 +250,56 @@ export const ContentTree = ({setPathAction, openPathAction, closePathAction, ite
         <React.Fragment>
             {contextualMenuAction && <ContextualMenu setOpenRef={contextualMenu} actionKey={contextualMenuAction}/>}
             {item.treeConfig.showContextMenuOnRootPath && <ContextualMenu setOpenRef={rootContextualMenu} actionKey="rootContentMenu"/>}
-            <VirtualTreeView entries={dataRef.current}
-                             treeRef={ulRefSet}
-                             convertOptions={{
-                                 selected: path,
-                                 isReversed,
-                                 contentMenu: contextualMenuAction,
-                                 itemProps: {item},
-                                 viewMode: viewMode,
-                                 loading,
-                                 openPaths
-                             }}
-                             isReversed={isReversed}
-                             openedItems={openPaths}
-                             onContainerContextMenu={event => {
-                                 event.stopPropagation();
-                                 if (item.treeConfig.showContextMenuOnRootPath) {
-                                     rootContextualMenu.current(event, {path: rootPath});
-                                 }
-                             }}
-                             highlightedItems={highlighted}
-                             selectedItems={[path.endsWith('/') ? path.slice(0, -1) : path]}
-                             onContextMenuItem={(object, event) => {
-                                 event.stopPropagation();
-                                 if (contextualMenuAction) {
-                                     contextualMenu.current(event, {path: object.id, node: object.treeItemProps?.node});
-                                 }
-                             }}
-                             onClickItem={object => {
-                                 if (object.isSelectable) {
-                                     const {node} = object.treeItemProps;
-                                     if (['jnt:externalLink', 'jnt:nodeLink'].includes(node.primaryNodeType.name)) {
-                                         openLinkDialog(node);
-                                     } else {
-                                         dispatch(setPathAction(object.id, {sub: false}));
+            <div ref={mainRef}
+                 data-cm-role="navtree-holder"
+                 style={{height: '100%', overflow: 'auto'}}
+                 onContextMenu={event => {
+                    event.stopPropagation();
+                    if (item.treeConfig.showContextMenuOnRootPath) {
+                        rootContextualMenu.current(event, {path: rootPath});
+                    }
+                }}
+            >
+                <VirtualTreeView entries={dataRef.current}
+                                 scrollElement={scrollElement}
+                                 treeRef={ulRefSet}
+                                 convertOptions={{
+                                     selected: path,
+                                     isReversed,
+                                     contentMenu: contextualMenuAction,
+                                     itemProps: {item},
+                                     viewMode: viewMode,
+                                     loading,
+                                     openPaths
+                                 }}
+                                 isReversed={isReversed}
+                                 openedItems={openPaths}
+                                 highlightedItems={highlighted}
+                                 selectedItems={[path.endsWith('/') ? path.slice(0, -1) : path]}
+                                 onContextMenuItem={(object, event) => {
+                                     event.stopPropagation();
+                                     if (contextualMenuAction) {
+                                         contextualMenu.current(event, {path: object.id, node: object.treeItemProps?.node});
                                      }
-                                 }
-                             }}
-                             onOpenItem={object => {
-                                 // Record scroll position of tree container
-                                 ulScrollRef.current = ulRef.current?.parentElement.scrollTop;
-                                 dispatch(openPathAction(object.id));
-                             }}
-                             onCloseItem={object => dispatch(closePathAction(object.id))}
-            />
+                                 }}
+                                 onClickItem={object => {
+                                     if (object.isSelectable) {
+                                         const {node} = object.treeItemProps;
+                                         if (['jnt:externalLink', 'jnt:nodeLink'].includes(node.primaryNodeType.name)) {
+                                             openLinkDialog(node);
+                                         } else {
+                                             dispatch(setPathAction(object.id, {sub: false}));
+                                         }
+                                     }
+                                 }}
+                                 onOpenItem={object => {
+                                     // Record scroll position of tree container
+                                     ulScrollRef.current = ulRef.current?.parentElement.scrollTop;
+                                     dispatch(openPathAction(object.id));
+                                 }}
+                                 onCloseItem={object => dispatch(closePathAction(object.id))}
+                />
+            </div>
             <LinkDialog {...linkDialogProps}/>
         </React.Fragment>
     );

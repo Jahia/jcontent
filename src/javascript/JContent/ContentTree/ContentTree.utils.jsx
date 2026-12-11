@@ -106,4 +106,25 @@ function convertPathsToTree({treeEntries, selected, isReversed, contentMenu, ite
     return tree;
 }
 
-export {convertPathsToTree, getParentPath, findInTree};
+// Prepends to the rendered indexes the ancestors of the first one. The entries are in tree order, so every
+// rendered row then has its whole ancestor chain rendered, and keeps its depth (and its React key) on scroll
+function getIndexByPath(entries) {
+    return new Map((entries ?? []).map((entry, index) => [entry.path, index]));
+}
+
+function withAncestorIndexes(indexes, entries, indexByPath = getIndexByPath(entries)) {
+    if (indexes.length === 0 || !entries?.length) {
+        return indexes;
+    }
+
+    const ancestors = [];
+    let ancestorIndex = indexByPath.get(getParentPath(entries[indexes[0]].path));
+    while (ancestorIndex !== undefined) {
+        ancestors.unshift(ancestorIndex);
+        ancestorIndex = indexByPath.get(getParentPath(entries[ancestorIndex].path));
+    }
+
+    return [...ancestors, ...indexes];
+}
+
+export {convertPathsToTree, getParentPath, findInTree, getIndexByPath, withAncestorIndexes};

@@ -324,18 +324,12 @@ export class ContentEditor extends BasePage {
         cy.get('div[id="notistack-snackbar"]').should('be.visible').should('contain', 'Publication completed');
     }
 
-    /**
-     * Unpublishes the edited language from the header menu, and waits for the "Unpublication completed"
-     * notification. The publication status of the node can lag behind it.
-     */
+    // Needs advanced mode and a live version in the edited language; the publication status can lag the notification
     unpublish() {
         this.unpublishFromHeaderMenu('unpublish', 'Unpublish');
     }
 
-    /**
-     * Unpublishes every language from the header menu, and waits for the "Unpublication completed"
-     * notification. The publication status of the node can lag behind it.
-     */
+    // Needs advanced mode and a multi-language site; the publication status can lag the notification
     unpublishInAllLanguages() {
         this.unpublishFromHeaderMenu('unpublishInAllLanguages', 'Unpublish all');
     }

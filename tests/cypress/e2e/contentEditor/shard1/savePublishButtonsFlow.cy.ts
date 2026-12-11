@@ -70,6 +70,15 @@ describe('Test the save publish buttons flow', () => {
         });
         addNode({
             parentPathOrId: `/sites/${siteKey}/contents`,
+            name: 'simpleTextUnpublishAll',
+            primaryNodeType: 'jnt:text',
+            properties: [
+                {name: 'text', value: 'EN', language: 'en'},
+                {name: 'text', value: 'DE', language: 'de'}
+            ]
+        });
+        addNode({
+            parentPathOrId: `/sites/${siteKey}/contents`,
             name: 'constraints',
             primaryNodeType: 'qant:constraints',
             properties: [
@@ -82,6 +91,7 @@ describe('Test the save publish buttons flow', () => {
         publishAndWaitJobEnding(`/sites/${siteKey}/contents/simpleTextA`, ['en', 'de', 'fr']);
         publishAndWaitJobEnding(`/sites/${siteKey}/contents/simpleTextB`, ['en', 'de', 'fr']);
         publishAndWaitJobEnding(`/sites/${siteKey}/contents/simpleTextUnpublish`, ['en', 'de']);
+        publishAndWaitJobEnding(`/sites/${siteKey}/contents/simpleTextUnpublishAll`, ['en', 'de']);
     });
 
     after(function () {
@@ -210,6 +220,19 @@ describe('Test the save publish buttons flow', () => {
 
         waitForPublicationStatus(path, langEN, 'UNPUBLISHED');
         waitForPublicationStatus(path, 'de', 'PUBLISHED');
+    });
+
+    it('should unpublish every language', () => {
+        const path = `/sites/${siteKey}/contents/simpleTextUnpublishAll`;
+
+        cy.login();
+        const jcontent = JContent.visit(siteKey, langEN, 'content-folders/contents');
+        const contentEditor = jcontent.editComponentByRowName('simpleTextUnpublishAll');
+        contentEditor.switchToAdvancedMode();
+        contentEditor.unpublishInAllLanguages();
+
+        waitForPublicationStatus(path, langEN, 'UNPUBLISHED');
+        waitForPublicationStatus(path, 'de', 'UNPUBLISHED');
     });
 
     it('should not be able to publish with invalid form', () => {

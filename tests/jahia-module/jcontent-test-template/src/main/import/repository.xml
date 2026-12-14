@@ -35,6 +35,14 @@
                         <restricted-area j:allowedTypes="pbnt:contentRestriction" jcr:primaryType="jnt:area"/>
                     </pagecontent>
                 </contentType>
+                <threeAreas jcr:primaryType="jnt:pageTemplate">
+                    <pagecontent jcr:mixinTypes="jmix:systemNameReadonly"
+                                 jcr:primaryType="jnt:contentList">
+                        <area-1 jcr:primaryType="jnt:area"/>
+                        <area-2 jcr:primaryType="jnt:area"/>
+                        <area-3 jcr:primaryType="jnt:area"/>
+                    </pagecontent>
+                </threeAreas>
             </base>
             <content-template j:applyOn="jnt:content"
                               j:hiddenTemplate="true"

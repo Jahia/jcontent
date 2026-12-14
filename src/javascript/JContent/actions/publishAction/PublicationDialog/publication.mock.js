@@ -9,6 +9,12 @@
 
 import {PublicationInfoQuery, PublishMutation} from './publication.gql-queries';
 import {publicationInfosFixture} from './publication.fixture';
+import {buildPublicationTree, getDefaultSelection, getPublishableSelection} from './publicationTree';
+
+const publishableIds = uuids => {
+    const {flat} = buildPublicationTree(publicationInfosFixture, uuids);
+    return getPublishableSelection(flat, getDefaultSelection(flat)).map(item => item.id);
+};
 
 export const buildPublicationMocks = ({uuids, languages, allSubTree, language, displayLanguage}) => {
     const infoVariables = {uuids, languages, allSubTree, language, displayLanguage};
@@ -23,7 +29,9 @@ export const buildPublicationMocks = ({uuids, languages, allSubTree, language, d
                 query: PublishMutation,
                 variables: {
                     uuids,
-                    itemIds: publicationInfosFixture.filter(i => i.publishable).map(i => i.id),
+                    // Derived the same way the dialog derives it, so the mock cannot drift:
+                    // the tree narrows what core calls publishable (a CONFLICT row never goes).
+                    itemIds: publishableIds(uuids),
                     languages,
                     allSubTree,
                     name: null

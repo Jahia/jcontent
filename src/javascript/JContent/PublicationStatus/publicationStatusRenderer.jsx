@@ -215,12 +215,37 @@ class PublicationStatusUnknown {
     }
 }
 
+/*
+ * Only the publication review produces this one: core synthesises DELETED from the parent's
+ * j:deletedChildren for a node that is gone from the default workspace but still in live.
+ * Without an entry here it fell through to UNKNOWN, which drew a warning triangle on the row
+ * a publisher most needs to understand.
+ */
+class PublicationStatusDeleted {
+    geti18nDetailsMessage(node, t) {
+        return t('jcontent:label.contentManager.publicationStatus.deleted');
+    }
+
+    getContentClass(classes) {
+        return classes.markedForDeletion;
+    }
+
+    getBodyClass(classes) {
+        return classes.markedForDeletionBody;
+    }
+
+    getIcon(props) {
+        return <Delete {...props}/>;
+    }
+}
+
 export const publicationStatusByName = {
     UNPUBLISHED: new PublicationStatusUnpublished(),
     NOT_PUBLISHED: new PublicationStatusNotPublished(),
     PUBLISHED: new PublicationStatusPublished(),
     MODIFIED: new PublicationStatusModified(),
     MARKED_FOR_DELETION: new PublicationStatusMarkedForDeletion(),
+    DELETED: new PublicationStatusDeleted(),
     MANDATORY_LANGUAGE_UNPUBLISHABLE: new PublicationStatusMandatoryLanguageUnpublishable(),
     MANDATORY_LANGUAGE_VALID: new PublicationStatusMandatoryLanguageValid(),
     CONFLICT: new PublicationStatusConflict(),

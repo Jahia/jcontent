@@ -1,4 +1,9 @@
 .tableWrapper {
+    // Each row's publication-status marker is absolutely positioned: without a positioned
+    // ancestor here it is laid out against the dialog paper, does not scroll with its row and
+    // makes the paper scroll as well.
+    position: relative;
+
     overflow: auto;
 
     min-height: 0;
@@ -10,4 +15,30 @@
     margin-left: var(--spacing-nano);
 
     color: var(--color-gray_dark);
+}
+
+.blockedReason {
+    display: flex;
+    min-width: 0;
+    gap: var(--spacing-nano);
+    align-items: center;
+
+    color: var(--color-warning_dark);
+}
+
+.blockedIcon {
+    flex: none;
+}
+
+.blockedLabel {
+    overflow: hidden;
+
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.removalMarker {
+    margin-left: var(--spacing-nano);
+
+    color: var(--color-warning_dark);
 }

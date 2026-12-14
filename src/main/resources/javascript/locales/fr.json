@@ -10,7 +10,27 @@
         "title": "Publication",
         "name": "Nom de la publication",
         "publish": "Publier",
+        "blocked": {
+            "conflict": "Nom déjà utilisé en live",
+            "deleted": "Supprimé, hors de cette publication",
+            "mandatoryLanguage": "Une langue obligatoire est manquante",
+            "locked": "Verrouillé par un workflow en cours",
+            "workInProgress": "Travail en cours",
+            "markedForDeletion": "Marqué pour suppression avec son parent"
+        },
         "reference": "(référence)",
+        "removedFromLive": "(retiré du live)",
+        "publishMode": {
+            "title": "Publication",
+            "confirm": "Publier",
+            "nothing": "Rien à publier"
+        },
+        "unpublishMode": {
+            "title": "Dépublication",
+            "confirm": "Dépublier",
+            "nothing": "Rien à dépublier"
+        },
+        "unpublishError": "Le contenu n’a pas pu être retiré du live",
         "nothingToPublish": "Rien à publier",
         "loadError": "Les détails de la publication n'ont pas pu être chargés",
         "error": "La publication n'a pas pu être lancée",
@@ -19,7 +39,13 @@
         "summaryPages_plural": "{{count}} pages",
         "summaryContents": "{{count}} élément de contenu",
         "summaryContents_plural": "{{count}} éléments de contenu",
+        "removals": "{{count}} élément sera retiré du live",
+        "removals_plural": "{{count}} éléments seront retirés du live",
+        "removalsIncludingPages": "{{removals}}, dont {{pages}}",
+        "blockedCount": "{{count}} élément de cette liste ne peut pas être publié",
+        "blockedCount_plural": "{{count}} éléments de cette liste ne peuvent pas être publiés",
         "columns": {
+          "blockedReason": "Bloqué",
           "lastPublication": "Dernière publication",
           "lastModified": "Dernière modification",
           "modifiedBy": "Modifié par"
@@ -1026,6 +1052,7 @@
         "mandatoryLanguageUnpublishable": "Le contenu ne peut pas être publié dans la langue courante car une propriété obligatoire n'est pas renseignée.",
         "mandatoryLanguageValid": "Le contenu ne sera visible en ligne qu'après publication dans toutes les langues obligatoires.",
         "conflict": "Un contenu avec le même nom existe déjà en ligne et sera exclu de cette publication.",
+        "deleted": "Supprimé de l’espace d’édition, toujours en ligne",
         "unknown": "Statut de publication indisponible"
       },
       "global": {

@@ -124,6 +124,30 @@ export const jContentActions = registry => {
         uploadType: 'fileUpload',
         component: FileUploadActionComponent
     });
+    // The publication review dialog's per-row menu. It reuses the registered Preview and
+    // Compare actions rather than copying them, so the rules about which nodes they apply to
+    // live in one place and both keep opening in a new browser tab.
+    registry.add('action', 'publicationRowActionsMenu', menuActionWithRenderer, {
+        buttonIcon: <MoreVert/>,
+        buttonLabel: 'jcontent:label.contentManager.contentPreview.moreOptions',
+        menuTarget: 'publicationRowActions',
+        menuItemProps: {
+            isShowIcons: true
+        }
+    });
+    registry.add('action', 'publicationRowPreview', {
+        buttonIcon: <Visibility/>,
+        buttonLabel: 'jcontent:label.contentManager.actions.openInPreview',
+        targets: ['publicationRowActions:1'],
+        component: OpenInPreviewActionComponent
+    });
+    registry.add('action', 'publicationRowCompare', {
+        buttonIcon: <SwapHoriz/>,
+        buttonLabel: 'jcontent:label.contentManager.actions.compareStagingToLive',
+        targets: ['publicationRowActions:2'],
+        component: CompareHtmlActionComponent
+    });
+
     registry.add('action', 'publishMenu', menuActionWithRenderer, {
         buttonIcon: <Cloud/>,
         buttonLabel: 'jcontent:label.contentManager.contentPreview.publishMenu',

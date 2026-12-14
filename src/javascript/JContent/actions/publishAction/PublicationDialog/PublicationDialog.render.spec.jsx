@@ -48,8 +48,10 @@ const renderDialog = async () => {
     return wrapper;
 };
 
-// Mounting the full table in jsdom is slow; the default 5s trips on warm-up.
-jest.setTimeout(30000);
+// Mounting the full table in jsdom is slow: the first mount compiles the whole content-table
+// chunk, which alone runs ~30s on a cold cache. The budget is for warm-up, not for the
+// component - a real regression here fails on an assertion, not on the clock.
+jest.setTimeout(120000);
 
 describe('PublicationDialog deep render', () => {
     let errorSpy;

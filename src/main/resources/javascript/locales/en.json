@@ -10,7 +10,27 @@
         "title": "Publication",
         "name": "Publication name",
         "publish": "Publish",
+        "blocked": {
+            "conflict": "Name already taken in live",
+            "deleted": "Deleted, not part of this publication",
+            "mandatoryLanguage": "A mandatory language is missing",
+            "locked": "Locked by a running workflow",
+            "workInProgress": "Work in progress",
+            "markedForDeletion": "Marked for deletion with its parent"
+        },
         "reference": "(reference)",
+        "removedFromLive": "(removed from live)",
+        "publishMode": {
+            "title": "Publication",
+            "confirm": "Publish",
+            "nothing": "Nothing to publish"
+        },
+        "unpublishMode": {
+            "title": "Unpublication",
+            "confirm": "Unpublish",
+            "nothing": "Nothing to unpublish"
+        },
+        "unpublishError": "The content could not be removed from live",
         "nothingToPublish": "Nothing to publish",
         "loadError": "The publication details could not be loaded",
         "error": "The publication could not be started",
@@ -19,7 +39,13 @@
         "summaryPages_plural": "{{count}} pages",
         "summaryContents": "{{count}} content item",
         "summaryContents_plural": "{{count}} content items",
+        "removals": "{{count}} item will be removed from live",
+        "removals_plural": "{{count}} items will be removed from live",
+        "removalsIncludingPages": "{{removals}}, including {{pages}}",
+        "blockedCount": "{{count}} item in this list cannot be published",
+        "blockedCount_plural": "{{count}} items in this list cannot be published",
         "columns": {
+          "blockedReason": "Blocked",
           "lastPublication": "Last publication",
           "lastModified": "Last modified on",
           "modifiedBy": "Modified by"
@@ -64,6 +90,7 @@
           "label": "Not publishable (conflict)"
         },
         "markedForDeletion": "Marked for deletion by {{userName}} on {{timestamp}}",
+        "deleted": "Deleted from the edit workspace, still online",
         "unknown": "Publication status unavailable"
       },
       "contentNotFound": "Oops, we can't find what you're looking for. This may be because it doesn't exist or it has recently been deleted, moved or modified.",

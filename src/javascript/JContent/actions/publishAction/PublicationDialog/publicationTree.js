@@ -88,6 +88,9 @@ const nodeFallback = ({path, displayName, nodeType}) => ({
     operationsSupport: {lock: false, markForDeletion: false, publication: false},
     aggregatedPublicationInfo: {publicationStatus: 'PUBLISHED', existsInLive: true},
     subNodes: null,
+    contentAncestors: [],
+    displayableNode: null,
+    previewAvailable: false,
     lockOwner: null,
     wipStatus: null,
     wipLangs: null,
@@ -98,6 +101,49 @@ const nodeFallback = ({path, displayName, nodeType}) => ({
     lastModifiedBy: null
 });
 
+/*
+ * Why core will not publish a row that is nevertheless in the list.
+ *
+ * Core drops most unpublishable items before they reach us: work in progress, children of a
+ * work-in-progress node, locked rows and MANDATORY_LANGUAGE_VALID all fail
+ * FullPublicationInfoImpl.isPublishable() and are skipped by addItem, with no flag to get them
+ * back. Two get through, and they are the two worth explaining:
+ *
+ *   - MANDATORY_LANGUAGE_UNPUBLISHABLE is re-admitted by an explicit OR branch in addItem,
+ *     already flagged unpublishable.
+ *   - CONFLICT passes isPublishable() outright, so core would happily attempt it. The GWT
+ *     screen refused it on the client - its own isPublishable() adds `status != CONFLICT` where
+ *     the server's does not - and so do we. Publishing a node whose name is already taken in
+ *     live fails at job time with nothing said on screen.
+ *
+ * Locked and work-in-progress are checked anyway: the item carries both flags, and a row that
+ * got in for another reason can still be either.
+ */
+const BLOCKED_REASONS = [
+    ['conflict', item => item.publicationStatus === 'CONFLICT'],
+    // Core returns DELETED rows and then drops them from its own payload
+    // (PublicationService filters them before building the job), so showing one as publishable
+    // overstates the count and sends an id the server will ignore. Verified on a live instance:
+    // removing a node in default and recreating it at the same path yields two rows, DELETED
+    // for what is still in live and NOT_PUBLISHED for the new node.
+    ['deleted', item => item.publicationStatus === 'DELETED'],
+    ['mandatoryLanguage', item => item.publicationStatus === 'MANDATORY_LANGUAGE_UNPUBLISHABLE'],
+    ['locked', item => item.locked],
+    ['workInProgress', item => item.workInProgress],
+    ['markedForDeletion', item => item.nonRootMarkedForDeletion]
+];
+
+/**
+ * The reason this row cannot go live, or null when it can.
+ *
+ * @param {object} item one publication info
+ * @returns {string|null} a reason key, matching label.contentManager.publication.blocked.<key>
+ */
+export const blockedReasonOf = item => {
+    const hit = BLOCKED_REASONS.find(([, matches]) => matches(item));
+    return hit ? hit[0] : null;
+};
+
 /**
  * Flattens one item into a react-table row.
  *
@@ -106,12 +152,37 @@ const nodeFallback = ({path, displayName, nodeType}) => ({
  * `publicationStatus` win over both — the reused cells read `row.original.displayName`, not
  * `row.original.node.displayName`.
  */
-const toRow = item => ({
+const toRow = (item, isUnpublish) => ({
     ...nodeFallback({path: item.nodePath, displayName: item.nodeTitle, nodeType: {name: item.nodeTypeName}}),
     ...(item.node || {}),
     ...item,
     path: item.nodePath,
     displayName: item.node?.displayName || item.nodeTitle,
+    // The status column renders node.aggregatedPublicationInfo, which is the NODE's own
+    // aggregate - not the verdict this review reached for this item. They part company exactly
+    // where it matters: a DELETED row has no node left in default at all, so the fallback
+    // reported it as PUBLISHED and the cell drew nothing. The review's own status is the
+    // authoritative one on this screen.
+    aggregatedPublicationInfo: {
+        ...(item.node?.aggregatedPublicationInfo || {existsInLive: true}),
+        publicationStatus: item.publicationStatus
+    },
+    // An item is a real node, so its status is worth drawing. Only the structural rows this
+    // file synthesizes keep publication: false, because they are not items.
+    operationsSupport: {...(item.node?.operationsSupport || {}), publication: true},
+    blockedReason: blockedReasonOf(item),
+    // Publishing a node marked for deletion REMOVES it from live. It is the one row in the
+    // list that takes something away, and nothing on it said so.
+    isLeavingLive: item.publicationStatus === 'MARKED_FOR_DELETION',
+    // Core says CONFLICT is publishable and it is not: the job would fail on a name already
+    // taken in live. Narrowing here keeps it out of the selection, out of the count and out of
+    // itemIds, which is the same place the GWT screen refused it.
+    //
+    // Unpublishing inverts the first half. isPublishable() rejects anything at or below
+    // PUBLISHED, and every row of an unpublication review is PUBLISHED - the predicate is
+    // about publishing and says nothing about taking a node down. Core has already kept only
+    // the rows it would remove, so the row is actionable unless something blocks it.
+    publishable: blockedReasonOf(item) === null && (isUnpublish || item.publishable),
     subRows: [],
     openable: false,
     hasSubRows: false,
@@ -139,6 +210,7 @@ const toStructuralRow = ({path, displayName, nodeType, index}) => ({
     publicationRootNodePathIndex: index === undefined ? Number.MAX_SAFE_INTEGER : index,
     publishable: false,
     allowedToPublishWithoutWorkflow: false,
+    blockedReason: null,
     subRows: [],
     openable: true,
     hasSubRows: true,
@@ -159,6 +231,25 @@ const referrersOf = row => (row.node?.references?.nodes || [])
     .filter(entry => entry?.path);
 
 /**
+ * The levels worth showing between a row and the top of its branch.
+ *
+ * Core gives a flat list, so without this an estate modified three levels down lands straight
+ * under "contents / agencies" and the agency that owns it is nowhere - the publisher sees a
+ * name with no idea which agency it belongs to.
+ *
+ * Lists are left out: a page's `main`, a `luxe:section` and the like are storage the editor
+ * never named and never sees anywhere else in jContent. Everything else stays, because under
+ * /contents every level IS editorial - an agency is not a container, it is a thing.
+ */
+const levelsBetween = (row, anchorPath) => (row.contentAncestors || [])
+    .filter(ancestor =>
+        ancestor.path !== row.nodePath &&
+        isInside(row.nodePath, ancestor.path) &&
+        (!anchorPath || (isInside(ancestor.path, anchorPath) && ancestor.path !== anchorPath)) &&
+        !ancestor.isList)
+    .sort((a, b) => a.path.length - b.path.length);
+
+/**
  * The nearest row containing this path. Containers nobody modified are simply not in the list,
  * so they are skipped without having to know which node types are structural.
  */
@@ -174,13 +265,13 @@ const nearestAncestor = (path, candidatePaths) => candidatePaths
  * over the rendered rows: `useExpandedControlled` reassigns `instance.rows` to the expanded
  * subset, so collapsed items would silently drop out.
  */
-export const buildPublicationTree = (items, requestedUuids) => {
+export const buildPublicationTree = (items, requestedUuids, {isUnpublish = false} = {}) => {
     // Only the nodes the publisher actually acted on are locked into the publication. Core calls
     // every pulled-in reference a "publication root" of its own, so locking every parent would
     // wrongly freeze content the publisher never chose — a referenced realtor, say — and leave
     // them unable to drop it.
     const locked = new Set(requestedUuids || []);
-    const flat = (items || []).map(toRow).map(row => ({
+    const flat = (items || []).map(item => toRow(item, isUnpublish)).map(row => ({
         ...row,
         isLockedRow: Boolean(row.nodeIdentifier && locked.has(row.nodeIdentifier))
     }));
@@ -244,6 +335,7 @@ export const buildPublicationTree = (items, requestedUuids) => {
         ensureStructural({
             path: referrer.path,
             displayName: referrer.displayName || basename(referrer.path),
+            nodeType: referrer.primaryNodeType,
             index: row.publicationRootNodePathIndex
         });
         parentOf.set(row.id, referrer.path);
@@ -295,7 +387,32 @@ export const buildPublicationTree = (items, requestedUuids) => {
         parentOf.set(row.id, nearestAncestor(row.nodePath, [...byPath.keys()]) || anchorFor(row));
     });
 
-    // 3. A synthesized caller needs a home of its own, by the same rules: the nearest ancestor
+    // 3. Fill in the levels between a row and the top of its branch, so the tree reads the
+    //    way the content is actually organised. Done after every row has an anchor, because an
+    //    ancestor that IS being published already anchors the row and must not be duplicated.
+    [...flat].filter(row => !row.isReference).forEach(row => {
+        const anchorPath = parentOf.get(row.id);
+        let parent = anchorPath;
+
+        levelsBetween(row, anchorPath).forEach(ancestor => {
+            const level = ensureStructural({
+                path: ancestor.path,
+                displayName: ancestor.displayName || basename(ancestor.path),
+                nodeType: ancestor.primaryNodeType,
+                index: row.publicationRootNodePathIndex
+            });
+
+            if (!parentOf.has(level.id)) {
+                parentOf.set(level.id, parent);
+            }
+
+            parent = level.nodePath;
+        });
+
+        parentOf.set(row.id, parent);
+    });
+
+    // 4. A synthesized caller needs a home of its own, by the same rules: the nearest ancestor
     //    on screen, else a branch top for the folder it sits in. Branch tops already have their
     //    parent set, so this settles in one pass.
     [...structural.values()].filter(row => !parentOf.has(row.id)).forEach(row => {
@@ -314,7 +431,21 @@ export const buildPublicationTree = (items, requestedUuids) => {
         }
     });
 
-    // 4. Hang every row off its parent. Order within a parent follows the server's, which
+    // 5. A page-tree branch top stands in for a root core dropped - typically a page locked by a
+    //    running workflow. Pages nest, so when several are dropped together their tops must nest
+    //    too: each goes under the nearest row on screen that contains it. Out-of-page tops are
+    //    folder trails, not levels, and stay at the top.
+    const onScreenPaths = [...byPath.keys(), ...structural.keys()];
+    [...structural.values()]
+        .filter(row => parentOf.get(row.id) === undefined && !isStoredOutsidePages(row.nodePath))
+        .forEach(row => {
+            const ancestor = nearestAncestor(row.nodePath, onScreenPaths);
+            if (ancestor) {
+                parentOf.set(row.id, ancestor);
+            }
+        });
+
+    // 6. Hang every row off its parent. Order within a parent follows the server's, which
     //    already sorts references before the node that needs them.
     const allRows = [...flat, ...structural.values()];
     const rowAt = new Map(allRows.map(row => [row.nodePath, row]));
@@ -340,6 +471,29 @@ export const buildPublicationTree = (items, requestedUuids) => {
     rows.sort((a, b) => a.publicationRootNodePathIndex - b.publicationRootNodePathIndex);
 
     return {rows, flat};
+};
+
+/**
+ * Every row that has children, at any depth.
+ *
+ * The dialog opens with all of them expanded. A review that hides rows defeats its own
+ * purpose - the footer would report an item that cannot be published, or one about to leave
+ * live, with nothing on screen to point at.
+ *
+ * @param {Array} rows the nested rows
+ * @returns {Array} ids of every row with children
+ */
+export const collectExpandableIds = rows => {
+    const ids = [];
+    const walk = row => {
+        if ((row.subRows || []).length > 0) {
+            ids.push(row.id);
+            row.subRows.forEach(walk);
+        }
+    };
+
+    (rows || []).forEach(walk);
+    return ids;
 };
 
 /**
@@ -376,3 +530,56 @@ export const getDefaultSelection = flat => new Set(
 export const getPublishableSelection = (flat, selection) => flat.filter(
     item => selection.has(item.id) && item.publishable && item.allowedToPublishWithoutWorkflow
 );
+
+/**
+ * Whether a row is worth offering Preview / Compare on.
+ *
+ * Both actions open in a new tab and each re-checks its own conditions, so this only decides
+ * whether to draw the menu button. It is answered from data the dialog already holds: a node
+ * renders on its own (a page, a main resource) or it has a displayable ancestor to render in
+ * its place. Nothing else can be previewed, so a three-dots button there would open empty.
+ *
+ * @param {object} row one table row
+ * @returns {boolean} true when at least Preview applies
+ */
+export const hasRowActions = row => Boolean(
+    row && !row.isSynthetic && (row.previewAvailable || row.displayableNode)
+);
+
+/**
+ * Publishing a node marked for deletion REMOVES it from live. It is the one entry in the list
+ * that takes something away, so it is counted apart rather than folded into "content items".
+ */
+const isRemoval = item => item.publicationStatus === 'MARKED_FOR_DELETION' ||
+    item.publicationStatus === 'DELETED';
+
+/**
+ * The footer counts.
+ *
+ * Every selected item lands in exactly one of pages / contents / removals, so the three add up
+ * to what the button will act on. The legacy screen could not say that: its summary iterated a
+ * fixed list of six statuses, so a CONFLICT or LIVE_ONLY row sat in the grid contributing to no
+ * line at all and the figures silently failed to reconcile with what was on screen.
+ *
+ * `blocked` is the rest - rows that are in the list but cannot go live - so the publisher can
+ * see at a glance that the list is longer than the count, and why.
+ *
+ * @param {Array} flat every real item
+ * @param {Set} selection the ids currently ticked
+ * @returns {{pages: number, contents: number, removals: number, removalPages: number, blocked: number}} the counts
+ */
+export const summarise = (flat, selection, {isUnpublish = false} = {}) => {
+    const selected = getPublishableSelection(flat, selection);
+    // Unpublishing removes every row it acts on, so nothing is being added and the counts of
+    // pages and content items would say the opposite of what is about to happen.
+    const removals = isUnpublish ? selected : selected.filter(isRemoval);
+    const published = isUnpublish ? [] : selected.filter(item => !isRemoval(item));
+
+    return {
+        pages: published.filter(item => item.isPage).length,
+        contents: published.filter(item => !item.isPage).length,
+        removals: removals.length,
+        removalPages: removals.filter(item => item.isPage).length,
+        blocked: flat.filter(item => item.blockedReason !== null).length
+    };
+};

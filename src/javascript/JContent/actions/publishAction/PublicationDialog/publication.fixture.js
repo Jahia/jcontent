@@ -52,6 +52,8 @@ const node = ({uuid, path, displayName, type, status, existsInLive, lastPublishe
     notSelectableForPreview: type === 'jnt:page',
     isFile: type === 'jnt:file',
     isPage: type === 'jnt:page',
+    // Same test the registered Preview and Compare actions apply
+    previewAvailable: type === 'jnt:page',
     jView: null,
     displayableNode: {uuid, workspace: 'EDIT', path, isFolder: false},
     pageAncestors: [],
@@ -175,6 +177,24 @@ export const publicationInfosFixture = [
         nonRootMarkedForDeletion: true,
         publishable: false
     }),
+    // A conflicted row. Core calls it publishable - isPublishable() has no CONFLICT check - so
+    // it arrives ticked unless the client refuses it, which is what the GWT screen did too.
+    inRootPage({
+        uuid: 'aaaaaaaa-0000-0000-0000-000000000014',
+        path: `${ROOT_PAGE_PATH}/duplicate`,
+        title: 'duplicate',
+        type: 'jnt:bigText',
+        status: 'CONFLICT'
+    }),
+    // Already flagged unpublishable by core, but with no reason the publisher can see.
+    inRootPage({
+        uuid: 'aaaaaaaa-0000-0000-0000-000000000015',
+        path: `${ROOT_PAGE_PATH}/untranslated`,
+        title: 'untranslated',
+        type: 'jnt:bigText',
+        status: 'MANDATORY_LANGUAGE_UNPUBLISHABLE',
+        publishable: false
+    }),
     inRootPage({
         uuid: 'aaaaaaaa-0000-0000-0000-000000000012',
         path: `${ROOT_PAGE_PATH}/our-story`,
@@ -190,6 +210,14 @@ export const publicationInfosFixture = [
         status: 'NOT_PUBLISHED',
         existsInLive: false,
         lastPublished: null
+    }),
+
+    inRootPage({
+        uuid: 'aaaaaaaa-0000-0000-0000-000000000016',
+        path: `${ROOT_PAGE_PATH}/old-offer`,
+        title: 'old offer',
+        type: 'jnt:page',
+        status: 'MARKED_FOR_DELETION'
     }),
 
     // 2. second root, whose own node is absent from the list (already PUBLISHED)
@@ -216,7 +244,11 @@ export const publicationInfosFixture = [
         rootUuid: 'cccccccc-0000-0000-0000-000000000040',
         rootPath: '/sites/digitall/files/images/agency.webp',
         rootIndex: 4,
-        referrers: [{path: '/sites/digitall/contents/agencies/east-coast', displayName: 'Luxe East Coast'}]
+        referrers: [{
+            path: '/sites/digitall/contents/agencies/east-coast',
+            displayName: 'Luxe East Coast',
+            primaryNodeType: {name: 'luxe:agency', icon: '/modules/assets/icons/luxe_agency'}
+        }]
     })
 ];
 

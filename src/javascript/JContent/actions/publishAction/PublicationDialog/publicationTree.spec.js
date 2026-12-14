@@ -1,9 +1,13 @@
 import {
+    blockedReasonOf,
     buildPublicationTree,
+    collectExpandableIds,
     collectSelectableIds,
     getDefaultSelection,
     getPublishableSelection,
-    isMedia
+    hasRowActions,
+    isMedia,
+    summarise
 } from './publicationTree';
 import {fixtureIds, itemWithoutNodeIdentifier, publicationInfosFixture} from './publication.fixture';
 
@@ -47,7 +51,8 @@ describe('buildPublicationTree', () => {
 
         expect(page.nodeIdentifier).toBe(ROOT_PAGE_UUID);
         expect(page.isRootRow).toBe(true);
-        expect(titles(page)).toEqual(['header', 'our story', 'our business']);
+        expect(titles(page))
+            .toEqual(['header', 'duplicate', 'untranslated', 'our story', 'our business', 'old offer']);
     });
 
     it('skips containers nobody modified, so the tree reads in editor terms', () => {
@@ -65,6 +70,73 @@ describe('buildPublicationTree', () => {
 
         const {rows} = buildPublicationTree([publicationInfosFixture[0], deep], [ROOT_PAGE_UUID]);
 
+        expect(titles(rows[0])).toEqual(['Texte illustre']);
+    });
+
+    it('shows the levels between an item and its branch top', () => {
+        // Real shape from the luxe site: agencies is the publication root, and a modified
+        // estate sits two levels down. Landing it straight under "contents / agencies" leaves
+        // the publisher a name with no idea which agency owns it.
+        const agenciesUuid = 'cccccccc-0000-0000-0000-0000000000f0';
+        const agenciesPath = '/sites/digitall/contents/agencies';
+        const agencyPath = `${agenciesPath}/luxe-asia`;
+
+        const {rows} = buildPublicationTree([{
+            ...publicationInfosFixture[0],
+            id: 'en/estate',
+            nodeIdentifier: 'estate',
+            nodePath: `${agencyPath}/bien-immobilier`,
+            nodeTitle: 'bien-immobilier',
+            nodeTypeName: 'luxe:estate',
+            node: {
+                contentAncestors: [
+                    {path: '/sites/digitall', displayName: 'digitall', isList: false},
+                    {path: '/sites/digitall/contents', displayName: 'contents', isList: false},
+                    {path: agenciesPath, displayName: 'agencies', isList: false},
+                    {path: agencyPath, displayName: 'Luxe Asia', isList: false, primaryNodeType: {name: 'luxe:agency'}}
+                ]
+            },
+            publicationRootNodeIdentifier: agenciesUuid,
+            publicationRootNodePath: agenciesPath,
+            publicationRootNodePathIndex: 0
+        }], [agenciesUuid]);
+
+        const top = rows[0];
+        const agency = top.subRows[0];
+
+        expect(top.nodePath).toBe(agenciesPath);
+        expect(agency.displayName).toBe('Luxe Asia');
+        expect(agency.primaryNodeType.name).toBe('luxe:agency');
+        expect(agency.isSynthetic).toBe(true);
+        expect(titles(agency)).toEqual(['bien-immobilier']);
+        // The levels ABOVE the branch top are not repeated: the top already says where it is
+        expect(rows).toHaveLength(1);
+    });
+
+    it('leaves out the containers an editor never named', () => {
+        // Home > main > life-style > texte-illustre: main and life-style are lists, storage
+        // the editor sees nowhere else in jContent.
+        const pagePath = '/sites/digitall/home';
+        const {rows} = buildPublicationTree([{
+            ...publicationInfosFixture[0],
+            id: 'en/deep',
+            nodeIdentifier: 'deep',
+            nodePath: `${pagePath}/main/life-style/texte-illustre`,
+            nodeTitle: 'Texte illustre',
+            nodeTypeName: 'luxe:textIllustrated',
+            node: {
+                contentAncestors: [
+                    {path: pagePath, displayName: 'Home', isList: false, primaryNodeType: {name: 'jnt:page'}},
+                    {path: `${pagePath}/main`, displayName: 'main', isList: true},
+                    {path: `${pagePath}/main/life-style`, displayName: 'life-style', isList: true}
+                ]
+            },
+            publicationRootNodeIdentifier: 'page-uuid',
+            publicationRootNodePath: pagePath,
+            publicationRootNodePathIndex: 0
+        }], ['page-uuid']);
+
+        expect(rows[0].nodePath).toBe(pagePath);
         expect(titles(rows[0])).toEqual(['Texte illustre']);
     });
 
@@ -90,6 +162,18 @@ describe('buildPublicationTree', () => {
         expect(titles(caller)).toEqual(['Agency East Coast']);
         // And it hangs off the folder it lives in, not off the page being published
         expect(find(rows, 'contents / agencies').subRows).toContain(caller);
+    });
+
+    it('draws a synthesized caller with its own type, not as a folder', () => {
+        // Every other structural row is given a node type; the caller was the one that was
+        // not, so an agency pulled in because it calls an image was drawn as a directory
+        // while the agencies beside it kept their own icon.
+        const {rows} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        const caller = find(rows, 'Luxe East Coast');
+
+        expect(caller.isSynthetic).toBe(true);
+        expect(caller.primaryNodeType.name).toBe('luxe:agency');
+        expect(caller.primaryNodeType.icon).toBe('/modules/assets/icons/luxe_agency');
     });
 
     it('nests a referenced item under its caller rather than in a folder of its own', () => {
@@ -207,6 +291,25 @@ describe('buildPublicationTree', () => {
         expect(titles(orphan)).toEqual(['intro']);
     });
 
+    it('nests synthesized page tops when a page and its sub-pages were all dropped', () => {
+        // A running workflow locks the page and every sub-page, so core drops them all and only
+        // their content remains. Each sub-page top must still sit under its parent page's top.
+        const item = (path, root, index) => ({
+            id: path, nodeIdentifier: path, nodePath: path, nodeTitle: path.split('/').pop(),
+            publicationStatus: 'NOT_PUBLISHED', publishable: true,
+            publicationRootNodePath: root, publicationRootNodePathIndex: index
+        });
+        const {rows} = buildPublicationTree([
+            item('/sites/s/home/parent/main', '/sites/s/home/parent', 0),
+            item('/sites/s/home/parent/a/main', '/sites/s/home/parent/a', 1),
+            item('/sites/s/home/parent/b/main', '/sites/s/home/parent/b', 2)
+        ], []);
+
+        expect(rows.map(r => r.nodePath)).toEqual(['/sites/s/home/parent']);
+        expect(rows[0].subRows.map(r => r.nodePath))
+            .toEqual(['/sites/s/home/parent/main', '/sites/s/home/parent/a', '/sites/s/home/parent/b']);
+    });
+
     it('marks rows expandable only when they have children', () => {
         const {rows} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
         const leaf = find(rows, 'our business');
@@ -244,8 +347,9 @@ describe('selection helpers', () => {
         const {flat} = buildPublicationTree(publicationInfosFixture);
         const selection = getDefaultSelection(flat);
 
-        // Derived, not hardcoded: the fixture grows as new shapes are covered.
-        expect(selection.size).toBe(publicationInfosFixture.filter(i => i.publishable).length);
+        // Derived from the rows, not from the raw fixture: the tree narrows what core calls
+        // publishable, so counting the server's verdict would hide exactly that.
+        expect(selection.size).toBe(flat.filter(i => i.publishable).length);
         expect(selection.has(`en/${ROOT_PAGE_UUID}`)).toBe(true);
         // 'header' is marked for deletion below the root, so core says unpublishable
         expect([...selection].some(id => id.includes('000000000011'))).toBe(false);
@@ -255,8 +359,7 @@ describe('selection helpers', () => {
         const {flat} = buildPublicationTree(publicationInfosFixture);
         const all = getDefaultSelection(flat);
 
-        expect(getPublishableSelection(flat, all))
-            .toHaveLength(publicationInfosFixture.filter(i => i.publishable).length);
+        expect(getPublishableSelection(flat, all)).toHaveLength(flat.filter(i => i.publishable).length);
         expect(getPublishableSelection(flat, new Set())).toHaveLength(0);
 
         // Selecting only an unpublishable row yields nothing to publish
@@ -268,6 +371,225 @@ describe('selection helpers', () => {
         const {flat} = buildPublicationTree(publicationInfosFixture);
         const guarded = flat.map(i => ({...i, allowedToPublishWithoutWorkflow: false}));
         expect(getPublishableSelection(guarded, getDefaultSelection(guarded))).toHaveLength(0);
+    });
+});
+
+describe('why a row cannot be published', () => {
+    it('refuses a conflicted row, which core would have attempted', () => {
+        // IsPublishable() has no CONFLICT check, so core hands it over as publishable. The
+        // publish job then fails on a name already taken in live, with nothing said on screen.
+        const conflicted = publicationInfosFixture.find(i => i.publicationStatus === 'CONFLICT');
+        expect(conflicted.publishable).toBe(true);
+
+        const {flat} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        const row = flat.find(i => i.id === conflicted.id);
+
+        expect(row.publishable).toBe(false);
+        expect(row.blockedReason).toBe('conflict');
+        expect(getDefaultSelection(flat).has(row.id)).toBe(false);
+    });
+
+    it('says why a row core already refused cannot go live', () => {
+        const {flat} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        const row = flat.find(i => i.publicationStatus === 'MANDATORY_LANGUAGE_UNPUBLISHABLE');
+
+        expect(row.publishable).toBe(false);
+        expect(row.blockedReason).toBe('mandatoryLanguage');
+    });
+
+    it('refuses a DELETED row, which the server drops from its own payload', () => {
+        // Seen on a live instance: removing a node in default and recreating it at the same
+        // path yields two rows, DELETED for what is still in live and NOT_PUBLISHED for the
+        // new node. Core hands DELETED over as publishable, then filters it out when it builds
+        // the job - so ticking it overstates the count and sends an id that goes nowhere.
+        const {flat} = buildPublicationTree([
+            {...publicationInfosFixture[0], id: 'en/gone', nodeIdentifier: 'gone', publicationStatus: 'DELETED'}
+        ]);
+
+        expect(flat[0].publishable).toBe(false);
+        expect(flat[0].blockedReason).toBe('deleted');
+        expect(getDefaultSelection(flat).has('en/gone')).toBe(false);
+    });
+
+    it('reads the reason off the item flags when the status does not say it', () => {
+        const base = publicationInfosFixture[0];
+
+        expect(blockedReasonOf({...base, locked: true})).toBe('locked');
+        expect(blockedReasonOf({...base, workInProgress: true})).toBe('workInProgress');
+        expect(blockedReasonOf({...base, nonRootMarkedForDeletion: true})).toBe('markedForDeletion');
+        expect(blockedReasonOf(base)).toBeNull();
+    });
+
+    it('leaves a publishable row with no reason to show', () => {
+        const {flat} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        flat.filter(i => i.publishable).forEach(i => expect(i.blockedReason).toBeNull());
+    });
+});
+
+describe('which rows offer Preview and Compare', () => {
+    it('offers them on a node that renders on its own', () => {
+        const {flat} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        expect(hasRowActions(flat.find(i => i.nodeIdentifier === ROOT_PAGE_UUID))).toBe(true);
+    });
+
+    it('offers them on a node with a displayable ancestor to render in its place', () => {
+        const {flat} = buildPublicationTree([{
+            ...publicationInfosFixture[0],
+            node: {previewAvailable: false, displayableNode: {path: '/sites/digitall/home'}}
+        }]);
+        expect(hasRowActions(flat[0])).toBe(true);
+    });
+
+    it('offers nothing on a node that cannot be rendered at all', () => {
+        const {flat} = buildPublicationTree([{...publicationInfosFixture[0], node: null}]);
+        expect(hasRowActions(flat[0])).toBe(false);
+    });
+
+    it('offers nothing on a structural row, which is not an item', () => {
+        const {rows} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        expect(hasRowActions(rows.find(r => r.isSynthetic))).toBe(false);
+    });
+});
+
+describe('what the publisher can actually see', () => {
+    it('expands every level, not just the roots', () => {
+        // The footer counts rows the publisher has to be able to find. Nesting by caller and
+        // by content level puts them several levels down, where only the roots were opened.
+        const {rows} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        const open = collectExpandableIds(rows);
+
+        const deepest = find(rows, 'our story');
+        expect(deepest.subRows.length).toBeGreaterThan(0);
+        expect(open).toContain(deepest.id);
+        expect(open).toContain(rows[0].id);
+    });
+
+    it('offers nothing to expand on a leaf', () => {
+        const {rows} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        expect(collectExpandableIds(rows)).not.toContain(find(rows, 'our business').id);
+        expect(collectExpandableIds([])).toEqual([]);
+    });
+
+    it('draws the status this review reached, not the node own aggregate', () => {
+        // A DELETED row has no node left in default, so the fallback called it PUBLISHED and
+        // the status cell drew nothing at all - the one row the publisher most needed to see.
+        const {flat} = buildPublicationTree([
+            {...publicationInfosFixture[0], id: 'en/gone', nodeIdentifier: 'gone', node: null, publicationStatus: 'DELETED'},
+            {...publicationInfosFixture[0], id: 'en/going', nodeIdentifier: 'going', publicationStatus: 'MARKED_FOR_DELETION'}
+        ]);
+
+        expect(flat[0].aggregatedPublicationInfo.publicationStatus).toBe('DELETED');
+        expect(flat[0].operationsSupport.publication).toBe(true);
+        expect(flat[1].aggregatedPublicationInfo.publicationStatus).toBe('MARKED_FOR_DELETION');
+    });
+
+    it('flags the row that is leaving live, which is the one that takes something away', () => {
+        const {flat} = buildPublicationTree([
+            {...publicationInfosFixture[0], id: 'en/going', nodeIdentifier: 'going', publicationStatus: 'MARKED_FOR_DELETION'},
+            {...publicationInfosFixture[0], id: 'en/gone', nodeIdentifier: 'gone', node: null, publicationStatus: 'DELETED'},
+            {...publicationInfosFixture[0], id: 'en/staying', nodeIdentifier: 'staying', publicationStatus: 'MODIFIED'}
+        ]);
+
+        // Marked for deletion: this publication removes it, so it is actionable and flagged
+        expect(flat[0].isLeavingLive).toBe(true);
+        expect(flat[0].publishable).toBe(true);
+        // Already deleted: nothing to publish, so it is blocked rather than flagged
+        expect(flat[1].isLeavingLive).toBe(false);
+        expect(flat[1].blockedReason).toBe('deleted');
+        expect(flat[2].isLeavingLive).toBe(false);
+    });
+
+    it('still draws nothing on a structural row, which is not an item', () => {
+        const {rows} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        expect(rows.find(r => r.isSynthetic).operationsSupport.publication).toBe(false);
+    });
+});
+
+describe('the footer counts', () => {
+    const summaryOf = () => {
+        const {flat} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        return {summary: summarise(flat, getDefaultSelection(flat)), flat};
+    };
+
+    it('counts what leaves live apart from what arrives', () => {
+        // Publishing a node marked for deletion removes it. Folding that into "content items"
+        // would report a removal as something being added.
+        const {summary} = summaryOf();
+
+        expect(summary.removals).toBe(1);
+        expect(summary.removalPages).toBe(1);
+    });
+
+    it('adds up to what the button will act on', () => {
+        // The legacy summary iterated a fixed list of six statuses, so a CONFLICT or LIVE_ONLY
+        // row contributed to no line and the figures never reconciled with the grid.
+        const {summary, flat} = summaryOf();
+        const acted = getPublishableSelection(flat, getDefaultSelection(flat)).length;
+
+        expect(summary.pages + summary.contents + summary.removals).toBe(acted);
+    });
+
+    it('counts the rows that are on screen but cannot go live', () => {
+        const {summary, flat} = summaryOf();
+
+        expect(summary.blocked).toBe(flat.filter(i => i.blockedReason !== null).length);
+        expect(summary.blocked).toBeGreaterThan(0);
+    });
+
+    it('reports nothing to remove when nothing is selected', () => {
+        const {flat} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
+        const summary = summarise(flat, new Set());
+
+        expect(summary).toMatchObject({pages: 0, contents: 0, removals: 0, removalPages: 0});
+    });
+});
+
+describe('unpublishing', () => {
+    // Core keeps only PUBLISHED rows in an unpublication review, and isPublishable() rejects
+    // anything at or below PUBLISHED - so every row arrives with publishable: false. Reading
+    // that flag as "cannot act on it" would leave the whole dialog dead.
+    const liveRows = [
+        {...publicationInfosFixture[0], publicationStatus: 'PUBLISHED', publishable: false},
+        {
+            ...publicationInfosFixture[0],
+            id: 'en/locked-row',
+            nodeIdentifier: 'locked-row',
+            nodePath: '/sites/digitall/home/about-us/locked',
+            nodeTitle: 'locked',
+            publicationStatus: 'PUBLISHED',
+            publishable: false,
+            locked: true
+        }
+    ];
+
+    it('acts on rows core reports as unpublishable, because that flag is about publishing', () => {
+        const {flat} = buildPublicationTree(liveRows, [], {isUnpublish: true});
+        expect(flat[0].publishable).toBe(true);
+        expect(getDefaultSelection(flat).has(flat[0].id)).toBe(true);
+    });
+
+    it('still refuses a row something blocks', () => {
+        const {flat} = buildPublicationTree(liveRows, [], {isUnpublish: true});
+        const locked = flat.find(i => i.nodeIdentifier === 'locked-row');
+
+        expect(locked.publishable).toBe(false);
+        expect(locked.blockedReason).toBe('locked');
+    });
+
+    it('leaves publishing untouched: there, core has the last word', () => {
+        const {flat} = buildPublicationTree(liveRows, []);
+        expect(flat.every(i => i.publishable === false)).toBe(true);
+    });
+
+    it('counts everything it acts on as leaving live', () => {
+        // Nothing is being added, so reporting pages and content items would say the opposite
+        // of what is about to happen.
+        const {flat} = buildPublicationTree(liveRows, [], {isUnpublish: true});
+        const summary = summarise(flat, getDefaultSelection(flat), {isUnpublish: true});
+
+        expect(summary.pages).toBe(0);
+        expect(summary.contents).toBe(0);
+        expect(summary.removals).toBe(1);
     });
 });
 

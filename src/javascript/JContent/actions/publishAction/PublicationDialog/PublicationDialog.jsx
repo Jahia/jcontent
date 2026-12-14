@@ -4,12 +4,20 @@ import {useTranslation} from 'react-i18next';
 import {Dialog, DialogActions, DialogContent, DialogTitle} from '@material-ui/core';
 import {Button, Input, Loader, Typography} from '@jahia/moonstone';
 import {PublicationTable} from './PublicationTable';
+import {PublicationSummary} from './PublicationSummary';
 import styles from './PublicationDialog.scss';
 
 /**
  * Pure view. Every decision is made in PublicationDialog.container.jsx so this renders
  * from props alone and can be shallow-rendered without providers.
  */
+/**
+ * The dialog says publish or unpublish in several places. One helper rather than a ternary at
+ * each, so a new string cannot be added to one mode and forgotten in the other.
+ */
+const labelFor = (isUnpublish, key) =>
+    `jcontent:label.contentManager.publication.${isUnpublish ? 'unpublish' : 'publish'}Mode.${key}`;
+
 export const PublicationDialog = ({
     isOpen,
     isLoading,
@@ -20,8 +28,8 @@ export const PublicationDialog = ({
     openIds,
     selection,
     name,
-    pageCount,
-    contentCount,
+    summary,
+    isUnpublish,
     isPublishDisabled,
     onToggleOpen,
     onToggleRow,
@@ -45,24 +53,27 @@ export const PublicationDialog = ({
             onClose={onClose}
         >
             <DialogTitle>
-                <Typography variant="heading">{t('jcontent:label.contentManager.publication.title')}</Typography>
+                <Typography variant="heading">{t(labelFor(isUnpublish, 'title'))}</Typography>
             </DialogTitle>
 
             <DialogContent className={styles.content}>
-                <div className={styles.field}>
-                    <Typography variant="subheading" component="label" htmlFor="publication-name">
-                        {t('jcontent:label.contentManager.publication.name')}
-                    </Typography>
-                    <Input
-                        id="publication-name"
-                        className={styles.nameInput}
-                        value={name}
-                        maxLength={120}
-                        data-sel-role="publication-name"
-                        onChange={event => onNameChange(event.target.value)}
-                    />
-                    <Typography variant="caption" className={styles.counter}>{`${name.length} / 120`}</Typography>
-                </div>
+                {/* No name on an unpublication: nothing is scheduled, nothing is labelled. */}
+                {!isUnpublish && (
+                    <div className={styles.field}>
+                        <Typography variant="subheading" component="label" htmlFor="publication-name">
+                            {t('jcontent:label.contentManager.publication.name')}
+                        </Typography>
+                        <Input
+                            id="publication-name"
+                            className={styles.nameInput}
+                            value={name}
+                            maxLength={120}
+                            data-sel-role="publication-name"
+                            onChange={event => onNameChange(event.target.value)}
+                        />
+                        <Typography variant="caption" className={styles.counter}>{`${name.length} / 120`}</Typography>
+                    </div>
+                )}
 
                 {isLoading && <Loader size="big" data-sel-role="publication-loading"/>}
 
@@ -74,7 +85,7 @@ export const PublicationDialog = ({
 
                 {!isLoading && !hasError && rows.length === 0 && (
                     <Typography data-sel-role="publication-empty">
-                        {t('jcontent:label.contentManager.publication.nothingToPublish')}
+                        {t(labelFor(isUnpublish, 'nothing'))}
                     </Typography>
                 )}
 
@@ -92,14 +103,12 @@ export const PublicationDialog = ({
             </DialogContent>
 
             <DialogActions className={styles.actions}>
-                <Typography className={styles.summary} data-sel-role="publication-summary">
-                    {isPublishDisabled && !isLoading ?
-                        t('jcontent:label.contentManager.publication.nothingToPublish') :
-                        t('jcontent:label.contentManager.publication.summary', {
-                            pages: t('jcontent:label.contentManager.publication.summaryPages', {count: pageCount}),
-                            contents: t('jcontent:label.contentManager.publication.summaryContents', {count: contentCount})
-                        })}
-                </Typography>
+                <PublicationSummary
+                    summary={summary}
+                    isUnpublish={isUnpublish}
+                    isDisabled={isPublishDisabled}
+                    isLoading={isLoading}
+                />
                 <Button
                     size="big"
                     variant="ghost"
@@ -112,7 +121,7 @@ export const PublicationDialog = ({
                     color="accent"
                     data-sel-role="publication-publish"
                     isDisabled={isPublishDisabled || isPublishing}
-                    label={t('jcontent:label.contentManager.publication.publish')}
+                    label={t(labelFor(isUnpublish, 'confirm'))}
                     onClick={onPublish}
                 />
             </DialogActions>
@@ -130,8 +139,14 @@ PublicationDialog.propTypes = {
     openIds: PropTypes.array.isRequired,
     selection: PropTypes.instanceOf(Set).isRequired,
     name: PropTypes.string.isRequired,
-    pageCount: PropTypes.number.isRequired,
-    contentCount: PropTypes.number.isRequired,
+    isUnpublish: PropTypes.bool,
+    summary: PropTypes.shape({
+        pages: PropTypes.number.isRequired,
+        contents: PropTypes.number.isRequired,
+        removals: PropTypes.number.isRequired,
+        removalPages: PropTypes.number.isRequired,
+        blocked: PropTypes.number.isRequired
+    }).isRequired,
     isPublishDisabled: PropTypes.bool,
     onToggleOpen: PropTypes.func.isRequired,
     onToggleRow: PropTypes.func.isRequired,

@@ -69,6 +69,43 @@ public class GqlJContentPublication {
     }
 
     @GraphQLField
+    @GraphQLName("unpublicationInfos")
+    @GraphQLNonNull
+    @GraphQLDescription("The items an unpublication of the given roots would remove from live. This is not the publication review reversed: core reads LIVE as both source and destination and collects no references, so taking a page down never offers to take down content other pages still use")
+    public List<GqlJContentPublicationItem> getUnpublicationInfos(
+        @GraphQLName("uuids") @GraphQLNonNull @GraphQLDescription("UUIDs of the nodes the user acted on") Collection<String> uuids,
+        @GraphQLName("languages") @GraphQLDescription("Languages to unpublish; defaults to the session language") Collection<String> languages,
+        @GraphQLName("allSubTree") @GraphQLDescription("Whether to descend into sub-nodes that publish independently. Defaults to false") Boolean allSubTree
+    ) {
+        try {
+            JCRSessionWrapper session = jcrSessionFactory.getCurrentUserSession();
+
+            Collection<ComplexPublicationService.FullPublicationInfo> infos = publicationService.getFullUnpublicationInfos(
+                uuids,
+                languagesOrSessionLanguage(languages, session),
+                allSubTree != null && allSubTree,
+                session
+            );
+
+            if (infos == null) {
+                return new ArrayList<>();
+            }
+
+            return infos.stream()
+                .map(info -> new GqlJContentPublicationItem(info, session))
+                .collect(Collectors.toList());
+        } catch (RepositoryException e) {
+            throw new DataFetchingException(e);
+        }
+    }
+
+    private static Collection<String> languagesOrSessionLanguage(Collection<String> languages, JCRSessionWrapper session) {
+        return (languages == null || languages.isEmpty()) ?
+            Collections.singletonList(session.getLocale().toString()) :
+            languages;
+    }
+
+    @GraphQLField
     @GraphQLName("infos")
     @GraphQLNonNull
     @GraphQLDescription("The items a publication of the given roots would cover, already filtered and ordered by the publication service. The list is flat: group it with workflowGroup or publicationRootNodeIdentifier")
@@ -80,13 +117,9 @@ public class GqlJContentPublication {
         try {
             JCRSessionWrapper session = jcrSessionFactory.getCurrentUserSession();
 
-            Collection<String> languagesToUse = (languages == null || languages.isEmpty()) ?
-                Collections.singletonList(session.getLocale().toString()) :
-                languages;
-
             Collection<ComplexPublicationService.FullPublicationInfo> infos = publicationService.getFullPublicationInfos(
                 uuids,
-                languagesToUse,
+                languagesOrSessionLanguage(languages, session),
                 allSubTree != null && allSubTree,
                 session
             );

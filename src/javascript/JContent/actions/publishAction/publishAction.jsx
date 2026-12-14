@@ -184,16 +184,17 @@ export const PublishActionComponent = props => {
                     return;
                 }
 
-                // Unpublish and publish-in-all-languages still go through the GWT engine;
-                // the React dialog covers publish / publishAll in the current language.
-                if (publishType === 'unpublish' || isPublishingAllLanguages) {
-                    window.authoringApi.openPublicationWorkflow(uuids, publishType === 'publishAll', isPublishingAllLanguages, publishType === 'unpublish');
+                // Publish-in-all-languages still goes through the GWT engine; the React
+                // dialog covers publish, publish-all and unpublish in the current language.
+                if (isPublishingAllLanguages) {
+                    window.authoringApi.openPublicationWorkflow(uuids, publishType === 'publishAll', true, false);
                     return;
                 }
 
                 componentRenderer.render('publicationDialog', PublicationDialog, {
                     isOpen: true,
                     uuids: uuids,
+                    isUnpublish: publishType === 'unpublish',
                     isPublishingSubTree: publishType === 'publishAll',
                     onClose: () => {
                         componentRenderer.setProperties('publicationDialog', {isOpen: false});

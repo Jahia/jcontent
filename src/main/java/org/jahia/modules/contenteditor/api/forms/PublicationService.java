@@ -145,6 +145,75 @@ public class PublicationService {
      * @return true once the job is scheduled
      * @throws EditorFormException if the repository or the scheduler refuses
      */
+    /**
+     * Removes from live the subset of an unpublication review the user kept selected.
+     *
+     * Unpublication is not publication in reverse. Core reads LIVE as both source and
+     * destination - nothing is copied, the live node is simply removed - which is also what
+     * lets a node moved in EDIT still be unpublished, and it collects no references, because
+     * taking a page down must not take down content other pages still use.
+     *
+     * Two further differences from {@link #publishSelection}, both core's: isPublishable() is
+     * not consulted, since it rejects anything at or below PUBLISHED and every row of an
+     * unpublication review is PUBLISHED; and the work is synchronous, so unlike a publication
+     * there is no background job and this returns once live has actually changed.
+     *
+     * @param uuids the roots the review was computed for
+     * @param languages languages to unpublish
+     * @param allSubTree whether the review descended into independently publishing sub-nodes
+     * @param selectedItemIds ids, as {@link #itemId} builds them, of the rows to remove
+     * @return true when at least one node was removed from live
+     * @throws EditorFormException if the repository refuses
+     */
+    public boolean unpublishSelection(Collection<String> uuids, Collection<String> languages, boolean allSubTree,
+                                      Collection<String> selectedItemIds) throws EditorFormException {
+        if (selectedItemIds == null || selectedItemIds.isEmpty()) {
+            return false;
+        }
+
+        Set<String> selected = new HashSet<>(selectedItemIds);
+        JCRSessionWrapper session;
+        try {
+            session = JCRSessionFactory.getInstance().getCurrentUserSession();
+        } catch (Exception e) {
+            throw new EditorFormException("Cannot open a session to unpublish", e);
+        }
+
+        // Recomputed here, never trusted from the client: ids outside the recomputed set are
+        // ignored. The unpublish call then applies the caller's own publish rights per node.
+        Collection<ComplexPublicationService.FullPublicationInfo> filteredInfos =
+            publicationService.getFullUnpublicationInfos(uuids, languages, allSubTree, session).stream()
+                .filter(info -> info.getPublicationStatus() != PublicationInfo.DELETED)
+                .filter(ComplexPublicationService.FullPublicationInfo::isAllowedToPublishWithoutWorkflow)
+                .filter(info -> selected.contains(itemId(info)))
+                .collect(Collectors.toList());
+
+        if (filteredInfos.isEmpty()) {
+            return false;
+        }
+
+        // Same rule as publishSelection(): an item travels with its translation node and any
+        // deleted ones, so a language leaves live together with its content.
+        LinkedList<String> uuidsToUnpublish = new LinkedList<>();
+        for (ComplexPublicationService.FullPublicationInfo info : filteredInfos) {
+            if (info.getNodeIdentifier() != null) {
+                uuidsToUnpublish.add(info.getNodeIdentifier());
+            }
+
+            if (info.getTranslationNodeIdentifier() != null) {
+                uuidsToUnpublish.add(info.getTranslationNodeIdentifier());
+            }
+
+            uuidsToUnpublish.addAll(info.getDeletedTranslationNodeIdentifiers());
+        }
+
+        try {
+            return !JCRPublicationService.getInstance().unpublish(uuidsToUnpublish, true).isEmpty();
+        } catch (RepositoryException e) {
+            throw new EditorFormException(e);
+        }
+    }
+
     public boolean publishSelection(Collection<String> uuids, Collection<String> languages, boolean allSubTree,
                                     Collection<String> selectedItemIds, String name) throws EditorFormException {
         if (selectedItemIds == null || selectedItemIds.isEmpty()) {

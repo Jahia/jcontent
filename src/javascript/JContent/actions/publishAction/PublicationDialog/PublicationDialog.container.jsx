@@ -4,11 +4,18 @@ import {shallowEqual, useSelector} from 'react-redux';
 import {PublicationDialog} from './PublicationDialog';
 import {usePublicationInfo} from './usePublicationInfo';
 import {usePublishMutation} from './usePublishMutation';
-import {buildPublicationTree, getDefaultSelection, getPublishableSelection} from './publicationTree';
+import {
+    buildPublicationTree,
+    collectExpandableIds,
+    getDefaultSelection,
+    getPublishableSelection,
+    summarise
+} from './publicationTree';
 
-const PublicationDialogInner = ({uuids, languages, language, displayLanguage, isAllSubTree, isOpen, onClose, onExited}) => {
-    const {items, loading, error, refetch} = usePublicationInfo({uuids, languages, language, displayLanguage, allSubTree: isAllSubTree});
-    const {rows, flat} = useMemo(() => buildPublicationTree(items, uuids), [items, uuids]);
+const PublicationDialogInner = ({uuids, languages, language, displayLanguage, isAllSubTree, isUnpublish, isOpen, onClose, onExited}) => {
+    const {items, loading, error, refetch} = usePublicationInfo({uuids, languages, language, displayLanguage, allSubTree: isAllSubTree, isUnpublish});
+    const treeOptions = useMemo(() => ({isUnpublish}), [isUnpublish]);
+    const {rows, flat} = useMemo(() => buildPublicationTree(items, uuids, treeOptions), [items, uuids, treeOptions]);
 
     const [selection, setSelection] = useState(() => new Set());
     const [openIds, setOpenIds] = useState([]);
@@ -17,15 +24,19 @@ const PublicationDialogInner = ({uuids, languages, language, displayLanguage, is
     const isNameEditedRef = useRef(false);
 
     // Re-seed when a fetch lands: everything core considers publishable starts selected, the
-    // publication roots start expanded, and the name defaults to the root's system name —
-    // stable across languages, unlike today's "en - Publication started by root on ...".
+    // whole tree starts expanded, and the name defaults to the root's system name — stable
+    // across languages, unlike today's "en - Publication started by root on ...".
+    //
+    // Expanded all the way down, not just the roots: the footer counts rows the publisher has
+    // to be able to find, and nesting by caller and by content level puts them several levels
+    // deep.
     //
     // Keyed on `items`, the server data, NOT on the derived `flat`/`rows`. These setters all
     // produce new identities, so keying on anything derived re-runs the effect forever.
     useEffect(() => {
         const {rows: freshRows, flat: freshFlat} = buildPublicationTree(items, uuids);
         setSelection(getDefaultSelection(freshFlat));
-        setOpenIds(freshRows.map(row => row.id));
+        setOpenIds(collectExpandableIds(freshRows));
 
         if (!isNameEditedRef.current && freshRows.length > 0) {
             setName(freshRows[0].name || freshRows[0].nodeTitle || '');
@@ -33,7 +44,7 @@ const PublicationDialogInner = ({uuids, languages, language, displayLanguage, is
     }, [items, uuids]);
 
     const publishable = useMemo(() => getPublishableSelection(flat, selection), [flat, selection]);
-    const {publish, isPublishing} = usePublishMutation({uuids, languages, allSubTree: isAllSubTree, onPublished: onClose});
+    const {publish, isPublishing} = usePublishMutation({uuids, languages, allSubTree: isAllSubTree, isUnpublish, onPublished: onClose});
 
     const handleToggleRow = (ids, shouldSelect) => setSelection(previous => {
         const next = new Set(previous);
@@ -75,8 +86,8 @@ const PublicationDialogInner = ({uuids, languages, language, displayLanguage, is
             openIds={openIds}
             selection={selection}
             name={name}
-            pageCount={publishable.filter(item => item.isPage).length}
-            contentCount={publishable.filter(item => !item.isPage).length}
+            isUnpublish={isUnpublish}
+            summary={summarise(flat, selection, treeOptions)}
             isPublishDisabled={loading || isPublishing || publishable.length === 0}
             onToggleOpen={handleToggleOpen}
             onToggleRow={handleToggleRow}
@@ -98,6 +109,7 @@ PublicationDialogInner.propTypes = {
     language: PropTypes.string.isRequired,
     displayLanguage: PropTypes.string.isRequired,
     isAllSubTree: PropTypes.bool,
+    isUnpublish: PropTypes.bool,
     isOpen: PropTypes.bool,
     onClose: PropTypes.func.isRequired,
     onExited: PropTypes.func.isRequired

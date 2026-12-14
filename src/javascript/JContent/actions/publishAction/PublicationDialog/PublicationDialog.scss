@@ -9,6 +9,8 @@
     flex-direction: column;
     gap: var(--spacing-medium);
     min-height: 0;
+    // The table is the only thing that scrolls.
+    overflow: hidden;
 }
 
 .field {
@@ -33,5 +35,21 @@
 }
 
 .summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-nano);
+
     margin-right: auto;
+}
+
+.removals {
+    display: flex;
+    gap: var(--spacing-nano);
+    align-items: center;
+
+    color: var(--color-warning_dark);
+}
+
+.blockedCount {
+    color: var(--color-gray_dark);
 }

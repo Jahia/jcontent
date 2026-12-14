@@ -13,6 +13,8 @@ import {
     useExpandedControlled
 } from '~/JContent/ContentRoute/ContentLayout/ContentTable/reactTable';
 import {CellPublicationName} from './CellPublicationName';
+import {CellPublicationReason} from './CellPublicationReason';
+import {CellPublicationActions} from './CellPublicationActions';
 import {ContentListHeader} from '~/JContent/ContentRoute/ContentLayout/ContentTable/ContentListHeader';
 import css from '~/JContent/ContentRoute/ContentLayout/ContentTable/ContentTable.scss';
 import {useLocalRowSelection} from './plugins/useLocalRowSelection';
@@ -27,6 +29,23 @@ const selectionColumn = {
     width: '56px'
 };
 
+const rowActions = {
+    id: 'rowActions',
+    sortable: false,
+    Header: '',
+    Cell: CellPublicationActions,
+    width: '56px'
+};
+
+const blockedReason = {
+    id: 'blockedReason',
+    label: 'jcontent:label.contentManager.publication.columns.blockedReason',
+    sortable: false,
+    Header: Header,
+    Cell: CellPublicationReason,
+    width: '140px'
+};
+
 const lastPublication = {
     id: 'lastPublication',
     accessor: 'lastPublished.value',
@@ -34,7 +53,7 @@ const lastPublication = {
     sortable: false,
     Header: Header,
     Cell: CellDate,
-    width: '180px'
+    width: '150px'
 };
 
 const lastModifiedOn = {
@@ -44,7 +63,7 @@ const lastModifiedOn = {
     sortable: false,
     Header: Header,
     Cell: CellDate,
-    width: '180px'
+    width: '150px'
 };
 
 const modifiedBy = {
@@ -54,20 +73,24 @@ const modifiedBy = {
     sortable: false,
     Header: Header,
     Cell: Cell,
-    width: '160px'
+    width: '120px'
 };
 
 // PublicationStatus and status come straight from the content table: their cells were written
 // against the same NodeFields shape this dialog queries. The name column keeps that descriptor
-// but swaps the cell, so a row pulled in by a reference can say so.
+// but swaps the cell, so a row pulled in by a reference can say so. The fixed columns are
+// narrower than in the content table: the dialog is narrower too, and the name is what a
+// publisher reads first.
 const columns = [
     selectionColumn,
     publicationStatus,
     {...name, Cell: CellPublicationName},
-    status,
+    {...status, width: '120px'},
+    blockedReason,
     lastPublication,
     lastModifiedOn,
-    modifiedBy
+    modifiedBy,
+    rowActions
 ].map(column => ({...column, sortable: false}));
 
 export const PublicationTable = ({rows, flat, openIds, selection, onToggleOpen, onToggleRow, onToggleAll}) => {

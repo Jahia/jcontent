@@ -106,6 +106,26 @@ public class GqlJContentMutations {
     }
 
     @GraphQLField
+    @GraphQLName("unpublishSelection")
+    @GraphQLDescription("Removes from live the items of an unpublication review that the caller kept selected. The review is recomputed server side and the given ids are intersected against it, so ids outside it are ignored rather than trusted. Publication rights are still checked per node")
+    public Boolean unpublishSelection(
+        @GraphQLNonNull @GraphQLName("uuids") @GraphQLDescription("UUIDs of the nodes the review was computed for") Collection<String> uuids,
+        @GraphQLNonNull @GraphQLName("itemIds") @GraphQLDescription("Ids, as jcontent.publication.unpublicationInfos reports them, of the rows to remove from live") Collection<String> itemIds,
+        @GraphQLName("languages") @GraphQLDescription("Languages to unpublish; defaults to the session language") Collection<String> languages,
+        @GraphQLName("allSubTree") @GraphQLDescription("Whether the review descended into independently publishing sub-nodes. Defaults to false") Boolean allSubTree
+    ) {
+        try {
+            Collection<String> languagesToUse = (languages == null || languages.isEmpty()) ?
+                java.util.Collections.singletonList(JCRSessionFactory.getInstance().getCurrentUserSession().getLocale().toString()) :
+                languages;
+
+            return publicationService.unpublishSelection(uuids, languagesToUse, allSubTree != null && allSubTree, itemIds);
+        } catch (EditorFormException | RepositoryException e) {
+            throw new DataFetchingException(e);
+        }
+    }
+
+    @GraphQLField
     @GraphQLName("publishSelection")
     @GraphQLDescription("Publishes the items of a publication review that the caller kept selected. The review is recomputed server side and the given ids are intersected against it, so ids outside it are ignored rather than trusted. Publication rights are still checked per node when the job runs")
     public Boolean publishSelection(

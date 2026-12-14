@@ -10,7 +10,27 @@
         "title": "Veröffentlichung",
         "name": "Name der Veröffentlichung",
         "publish": "Veröffentlichen",
+        "blocked": {
+            "conflict": "Name in Live bereits vergeben",
+            "deleted": "Gelöscht, nicht Teil dieser Veröffentlichung",
+            "mandatoryLanguage": "Eine Pflichtsprache fehlt",
+            "locked": "Durch einen laufenden Workflow gesperrt",
+            "workInProgress": "In Bearbeitung",
+            "markedForDeletion": "Mit dem übergeordneten Element zur Löschung markiert"
+        },
         "reference": "(Referenz)",
+        "removedFromLive": "(aus Live entfernt)",
+        "publishMode": {
+            "title": "Veröffentlichung",
+            "confirm": "Veröffentlichen",
+            "nothing": "Nichts zu veröffentlichen"
+        },
+        "unpublishMode": {
+            "title": "Veröffentlichung aufheben",
+            "confirm": "Veröffentlichung aufheben",
+            "nothing": "Nichts aufzuheben"
+        },
+        "unpublishError": "Der Inhalt konnte nicht aus Live entfernt werden",
         "nothingToPublish": "Nichts zu veröffentlichen",
         "loadError": "Die Veröffentlichungsdetails konnten nicht geladen werden",
         "error": "Die Veröffentlichung konnte nicht gestartet werden",
@@ -19,7 +39,13 @@
         "summaryPages_plural": "{{count}} Seiten",
         "summaryContents": "{{count}} Inhaltselement",
         "summaryContents_plural": "{{count}} Inhaltselemente",
+        "removals": "{{count}} Element wird aus Live entfernt",
+        "removals_plural": "{{count}} Elemente werden aus Live entfernt",
+        "removalsIncludingPages": "{{removals}}, darunter {{pages}}",
+        "blockedCount": "{{count}} Element in dieser Liste kann nicht veröffentlicht werden",
+        "blockedCount_plural": "{{count}} Elemente in dieser Liste können nicht veröffentlicht werden",
         "columns": {
+          "blockedReason": "Blockiert",
           "lastPublication": "Letzte Veröffentlichung",
           "lastModified": "Zuletzt geändert am",
           "modifiedBy": "Geändert von"
@@ -1025,6 +1051,7 @@
         "mandatoryLanguageUnpublishable": "Der Inhalt kann nicht in der aktuellen Sprache veröffentlicht werden, da verpflichtende Eigenschaften fehlen.",
         "mandatoryLanguageValid": "Der Inhalt wird live sichtbar, wenn eine Veröffentlichung in allen verpflichtenden Sprachen durchgeführt wurde.",
         "conflict": "Content existiert im Live-Modus mit dem gleichem Namen und wird in der Veröffentlichung deshalb nicht berücksichtigt.",
+        "deleted": "Im Bearbeitungsbereich gelöscht, weiterhin online",
         "unknown": "Veröffentlichungsstatus nicht verfügbar"
       },
       "global": {

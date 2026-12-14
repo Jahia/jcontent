@@ -20,8 +20,7 @@ import {JContentMenu} from '../../../page-object/jcontentMenu';
 import {ChoiceListField, SmallTextField} from '../../../page-object/fields';
 import {staleFixtures} from '../../../utils/staleFixtures';
 
-// The Selenium class admin/PermissionsTest, split in Jahia/selenium#1695. Its role, sub-role and grants
-// are fixtures here; the screens that build them are covered by the splits of RolesEditorTest and RolesTabTest.
+// The Selenium class admin/PermissionsTest of Jahia/selenium#1695; its roles are fixtures, and the RolesEditorTest and RolesTabTest splits cover their screens
 const {uniqueName, removeStaleFixtures} = staleFixtures('customeditrole');
 
 describe('Custom edit role', () => {
@@ -39,9 +38,8 @@ describe('Custom edit role', () => {
     const unpublishedEventName = jfaker.internet.domainWord({safe: true});
     const unpublishedEventTitle = jfaker.lorem.words(2);
 
-    // The role of the legacy test: Read and Write on the page, jContent access, the advanced options,
-    // and the engine tabs without History, Classification and Metadata, Live roles and Visibility.
-    // viewRolesTab would also grant viewLiveRolesTab, so the role takes its other children one by one.
+    // The engine tabs of the legacy role, without viewHistoryTab, viewMetadataTab, viewLiveRolesTab and viewVisibilityTab
+    // viewRolesTab would also grant viewLiveRolesTab, so the role takes its other children one by one
     const engineTabs = [
         'viewContentTab',
         'viewCategoriesTab',
@@ -210,9 +208,17 @@ describe('Custom edit role', () => {
 
     it('FT-001: shows only the sections and advanced entries the role grants', () => {
         context.tag('content-editor', 'permissions', 'metadata', 'editor');
+        // Control: root sees the Metadata section and its Categories field set on the same page
+        cy.login();
+        openPageInContentEditor();
+        cy.get('[data-sel-content-editor-fields-group="metadata"]').should('exist');
+        cy.get('[data-sel-role-dynamic-fieldset="jmix:categorized"]').should('exist');
+        leaveJContent();
+
         cy.login(baseEditor.username, baseEditor.password);
         openPageInContentEditor();
         shouldShowSectionsAndAdvancedEntriesOfTheRole();
+        pageSidePanel().getByRole('tab-usages').should('be.visible');
     });
 
     it('FT-002: offers only the current template without template permissions', () => {

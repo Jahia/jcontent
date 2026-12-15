@@ -2,16 +2,13 @@ import React, {useState} from 'react';
 import {DisplayAction} from '@jahia/ui-extender';
 import {Button, Menu, MoreVert} from '@jahia/moonstone';
 import {MenuItemRenderer} from '~/JContent/MenuItemRenderer';
-import {getButtonLimitValue, getMenuActions} from './utils.headerActions';
 import PropTypes from 'prop-types';
 
-const HeaderThreeDotsActions = ({targetActionKey}) => {
+const HeaderThreeDotsActions = ({actionKeys}) => {
     const menuContainerRef = React.useRef(null);
     const [anchorEl, setAnchorEl] = useState(null);
-    const limit = getButtonLimitValue();
-    const actionsToDisplay = getMenuActions(limit, 99, targetActionKey);
 
-    if (actionsToDisplay.length === 0) {
+    if (actionKeys.length === 0) {
         return null;
     }
 
@@ -28,7 +25,7 @@ const HeaderThreeDotsActions = ({targetActionKey}) => {
                 transformElOrigin={{vertical: 'top', horizontal: 'right'}}
                 onClose={() => setAnchorEl(null)}
             >
-                {actionsToDisplay.map(actionKey => (
+                {actionKeys.map(actionKey => (
                     <DisplayAction
                         key={actionKey}
                         actionKey={actionKey}
@@ -42,7 +39,7 @@ const HeaderThreeDotsActions = ({targetActionKey}) => {
 };
 
 HeaderThreeDotsActions.propTypes = {
-    targetActionKey: PropTypes.string
+    actionKeys: PropTypes.arrayOf(PropTypes.string).isRequired
 };
 
 export default HeaderThreeDotsActions;

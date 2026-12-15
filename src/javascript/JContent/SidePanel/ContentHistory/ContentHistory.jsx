@@ -1,4 +1,4 @@
-import React, {useState, useMemo} from 'react';
+import React, {useState, useMemo, useRef, useEffect} from 'react';
 import {useQuery} from '@apollo/client';
 import {GetContentHistoryQuery} from './ContentHistory.gql-queries';
 import {useSelector} from 'react-redux';
@@ -16,6 +16,10 @@ import {useTranslation} from 'react-i18next';
 import {useSidePanelContext} from '~/JContent/SidePanel';
 import styles from './ContentHistory.scss';
 import {HistoryList} from '~/JContent/SidePanel/ContentHistory/HistoryList';
+import {HistoryActions} from './HistoryActions';
+
+// The filter (200px) and one labelled button fit in this width
+const NARROW_FILTERS_WIDTH = 360;
 
 export const ACTION_CONFIG = {
     // --- Confirmed actions observed in production ---
@@ -42,11 +46,24 @@ export const ACTION_CONFIG = {
 
 export const ContentHistory = () => {
     const {t} = useTranslation('jcontent');
-    const {nodeData} = useSidePanelContext();
+    const {nodeData, lang, mode, isJContent} = useSidePanelContext();
     const uiLanguage = useSelector(state => state.uilang);
     const [page, setPage] = useState(0);
     const [pageSize, setPageSize] = useState(20);
     const [actionFilter, setActionFilter] = useState(null);
+    const filtersRef = useRef(null);
+    const [isNarrow, setIsNarrow] = useState(false);
+
+    useEffect(() => {
+        const filters = filtersRef.current;
+        if (!filters || typeof ResizeObserver === 'undefined') {
+            return undefined;
+        }
+
+        const observer = new ResizeObserver(([entry]) => setIsNarrow(entry.contentRect.width < NARROW_FILTERS_WIDTH));
+        observer.observe(filters);
+        return () => observer.disconnect();
+    }, []);
 
     const {data, loading, error} = useQuery(GetContentHistoryQuery, {
         variables: {
@@ -88,7 +105,7 @@ export const ContentHistory = () => {
 
     return (
         <div className={styles.container} data-sel-role="history-container">
-            <div className={styles.filters} data-sel-role="history-action-filter">
+            <div ref={filtersRef} className={styles.filters} data-sel-role="history-action-filter">
                 <Dropdown
                     value={actionFilter}
                     data={getActionOptions}
@@ -98,6 +115,14 @@ export const ContentHistory = () => {
                         setActionFilter(option.value);
                         setPage(0);
                     }}
+                />
+                <HistoryActions
+                    isNarrow={isNarrow}
+                    path={nodeData?.path}
+                    nodeData={nodeData}
+                    lang={lang}
+                    mode={mode}
+                    isJContent={Boolean(isJContent)}
                 />
             </div>
 

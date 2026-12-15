@@ -1,8 +1,10 @@
 import React, {useState} from 'react';
+import ReactDOM from 'react-dom';
 import PropTypes from 'prop-types';
-import {mount, shallow} from 'enzyme';
+import {mount} from 'enzyme';
 import {act} from 'react-dom/test-utils';
 import {registry} from '@jahia/ui-extender';
+import {Button, Menu} from '@jahia/moonstone';
 import {useHeaderActions} from './useHeaderActions';
 import HeaderThreeDotsActions from './HeaderThreeDotsActions';
 
@@ -19,13 +21,38 @@ const Toggle = ({render: Render, ...others}) => {
     return isVisible ? <Render {...others}/> : null;
 };
 
+let setFlipVisible;
+const Flip = ({render: Render, ...others}) => {
+    const [isVisible, setIsVisible] = useState(false);
+    setFlipVisible = setIsVisible;
+    return <Render {...others} isVisible={isVisible}/>;
+};
+
+let setSecondRenderShown;
+const RendersTwice = ({render: Render, ...others}) => {
+    const [isSecondShown, setIsSecondShown] = useState(true);
+    setSecondRenderShown = setIsSecondShown;
+    return (
+        <>
+            <Render {...others}/>
+            {isSecondShown && <Render {...others}/>}
+        </>
+    );
+};
+
 const actionPropTypes = {render: PropTypes.elementType.isRequired};
 Shown.propTypes = actionPropTypes;
 HiddenByProp.propTypes = actionPropTypes;
 Toggle.propTypes = actionPropTypes;
+Flip.propTypes = actionPropTypes;
+RendersTwice.propTypes = actionPropTypes;
 
 const addAction = (key, priority, component) => {
     registry.add('action', key, {targets: [`${target}:${priority}`], component});
+};
+
+const setLimit = limit => {
+    global.contextJsParameters.config.jcontent['contentEditorQuickActionsButtons.limit'] = limit;
 };
 
 const Header = () => {
@@ -61,7 +88,7 @@ describe('useHeaderActions', () => {
     });
 
     it('fills the buttons with visible actions before it fills the menu', () => {
-        global.contextJsParameters.config.jcontent['contentEditorQuickActionsButtons.limit'] = '2';
+        setLimit('2');
         addAction('first', 0, Shown);
         addAction('hiddenByProp', 1, HiddenByProp);
         addAction('second', 2, Shown);
@@ -77,8 +104,8 @@ describe('useHeaderActions', () => {
         expect(placement(mount(<Header/>))).toEqual({buttons: 'plain', menu: ''});
     });
 
-    it('moves the actions when one shows or hides itself', () => {
-        global.contextJsParameters.config.jcontent['contentEditorQuickActionsButtons.limit'] = '1';
+    it('moves the actions when one shows or hides its renderer', () => {
+        setLimit('1');
         addAction('toggle', 0, Toggle);
         addAction('other', 1, Shown);
         const wrapper = mount(<Header/>);
@@ -90,14 +117,107 @@ describe('useHeaderActions', () => {
         act(() => setToggleVisible(false));
         expect(placement(wrapper)).toEqual({buttons: 'other', menu: ''});
     });
+
+    it('moves the actions when one changes its isVisible prop', () => {
+        setLimit('1');
+        addAction('flip', 0, Flip);
+        addAction('other', 1, Shown);
+        const wrapper = mount(<Header/>);
+        expect(placement(wrapper)).toEqual({buttons: 'other', menu: ''});
+
+        act(() => setFlipVisible(true));
+        expect(placement(wrapper)).toEqual({buttons: 'flip', menu: 'other'});
+
+        act(() => setFlipVisible(false));
+        expect(placement(wrapper)).toEqual({buttons: 'other', menu: ''});
+    });
+
+    it('keeps an action that still shows one of its renderers', () => {
+        addAction('twice', 0, RendersTwice);
+        const wrapper = mount(<Header/>);
+        expect(placement(wrapper)).toEqual({buttons: 'twice', menu: ''});
+
+        act(() => setSecondRenderShown(false));
+        expect(placement(wrapper)).toEqual({buttons: 'twice', menu: ''});
+    });
+
+    it('places the actions before the first paint', () => {
+        addAction('wip', 0, Shown);
+        const container = document.createElement('div');
+
+        // Outside act, React runs the layout effects before render returns, and the passive effects later
+        ReactDOM.render(<Header/>, container);
+        expect(container.firstChild.dataset.buttons).toBe('wip');
+
+        ReactDOM.unmountComponentAtNode(container);
+    });
+
+    it('puts every action in the menu with a negative limit', () => {
+        setLimit('-1');
+        addAction('first', 0, Shown);
+        addAction('second', 1, Shown);
+
+        expect(placement(mount(<Header/>))).toEqual({buttons: '', menu: 'first,second'});
+    });
+
+    it.each([undefined, 'abc'])('shows 5 buttons with the limit %p', limit => {
+        setLimit(limit);
+        ['a', 'b', 'c', 'd', 'e', 'f'].forEach((key, index) => addAction(key, index, Shown));
+
+        expect(placement(mount(<Header/>))).toEqual({buttons: 'a,b,c,d,e', menu: 'f'});
+    });
 });
 
 describe('HeaderThreeDotsActions', () => {
-    it('renders nothing without an action', () => {
-        expect(shallow(<HeaderThreeDotsActions actionKeys={[]}/>).isEmptyRender()).toBe(true);
+    const {ResizeObserver} = global;
+
+    beforeAll(() => {
+        // Jsdom has no ResizeObserver, which the moonstone Menu reads once it opens
+        global.ResizeObserver = class {
+            observe() {}
+
+            unobserve() {}
+
+            disconnect() {}
+        };
     });
 
-    it('renders the button of the menu with an action', () => {
-        expect(shallow(<HeaderThreeDotsActions actionKeys={['copyAll']}/>).isEmptyRender()).toBe(false);
+    afterAll(() => {
+        global.ResizeObserver = ResizeObserver;
+    });
+
+    beforeEach(() => {
+        registry.clear();
+        addAction('copyAll', 0, Shown);
+    });
+
+    it('renders nothing without an action', () => {
+        expect(mount(<HeaderThreeDotsActions actionKeys={[]}/>).isEmptyRender()).toBe(true);
+    });
+
+    it('renders a menu button that holds the actions of its keys', () => {
+        const wrapper = mount(<HeaderThreeDotsActions actionKeys={['copyAll']}/>);
+
+        expect(wrapper.find(Button)).toHaveLength(1);
+        expect(React.Children.map(wrapper.find(Menu).prop('children'), child => child.props.actionKey)).toEqual(['copyAll']);
+    });
+
+    it('stays closed when its actions come back after it emptied', () => {
+        let setActionKeys;
+        const Holder = () => {
+            const [actionKeys, setKeys] = useState(['copyAll']);
+            setActionKeys = setKeys;
+            return <HeaderThreeDotsActions actionKeys={actionKeys}/>;
+        };
+
+        const wrapper = mount(<Holder/>);
+        act(() => wrapper.find(Button).prop('onClick')());
+        wrapper.update();
+        expect(wrapper.find(Menu).prop('isDisplayed')).toBe(true);
+
+        act(() => setActionKeys([]));
+        act(() => setActionKeys(['copyAll']));
+        wrapper.update();
+        expect(wrapper.find(Menu).prop('isDisplayed')).toBe(false);
     });
 });

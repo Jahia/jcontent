@@ -1,10 +1,12 @@
 import {registry} from '@jahia/ui-extender';
 
+const DEFAULT_BUTTON_LIMIT = 5;
+
 export const getButtonLimitValue = () => {
     const configValue = contextJsParameters.config.jcontent?.['contentEditorQuickActionsButtons.limit'];
     const parsedValue = Number.parseInt(configValue, 10);
 
-    return Number.isNaN(parsedValue) ? 5 : parsedValue; // Default is 5 quick buttons
+    return Number.isNaN(parsedValue) ? DEFAULT_BUTTON_LIMIT : Math.max(0, parsedValue);
 };
 
 export const getActionKeys = (actionTarget = 'content-editor/header/3dots') => {

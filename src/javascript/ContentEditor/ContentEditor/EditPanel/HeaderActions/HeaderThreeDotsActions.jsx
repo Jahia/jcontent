@@ -4,13 +4,9 @@ import {Button, Menu, MoreVert} from '@jahia/moonstone';
 import {MenuItemRenderer} from '~/JContent/MenuItemRenderer';
 import PropTypes from 'prop-types';
 
-const HeaderThreeDotsActions = ({actionKeys}) => {
+const ThreeDotsMenu = ({actionKeys}) => {
     const menuContainerRef = React.useRef(null);
     const [anchorEl, setAnchorEl] = useState(null);
-
-    if (actionKeys.length === 0) {
-        return null;
-    }
 
     return (
         <div ref={menuContainerRef}>
@@ -37,6 +33,13 @@ const HeaderThreeDotsActions = ({actionKeys}) => {
         </div>
     );
 };
+
+ThreeDotsMenu.propTypes = {
+    actionKeys: PropTypes.arrayOf(PropTypes.string).isRequired
+};
+
+// The menu unmounts with its last action, so it never comes back open
+const HeaderThreeDotsActions = ({actionKeys}) => (actionKeys.length === 0 ? null : <ThreeDotsMenu actionKeys={actionKeys}/>);
 
 HeaderThreeDotsActions.propTypes = {
     actionKeys: PropTypes.arrayOf(PropTypes.string).isRequired

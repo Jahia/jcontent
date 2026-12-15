@@ -1,14 +1,21 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useLayoutEffect, useState} from 'react';
 import PropTypes from 'prop-types';
 import {DisplayAction} from '@jahia/ui-extender';
 import {getActionKeys, getButtonLimitValue} from './utils.headerActions';
 
 // An action hides itself with isVisible={false}, or by not calling its renderer at all
 const VisibilityProbe = ({actionKey, isVisible, onVisibilityChange}) => {
-    useEffect(() => {
-        onVisibilityChange(actionKey, isVisible !== false);
-        return () => onVisibilityChange(actionKey, false);
-    }, [actionKey, isVisible, onVisibilityChange]);
+    const visible = isVisible !== false;
+
+    // A layout effect places the actions before the first paint
+    useLayoutEffect(() => {
+        if (!visible) {
+            return undefined;
+        }
+
+        onVisibilityChange(actionKey, 1);
+        return () => onVisibilityChange(actionKey, -1);
+    }, [actionKey, visible, onVisibilityChange]);
 
     return null;
 };
@@ -20,26 +27,32 @@ VisibilityProbe.propTypes = {
 };
 
 export const useHeaderActions = (targetActionKey = 'content-editor/header/3dots') => {
-    const [visibility, setVisibility] = useState({});
+    // An action can call its renderer more than once, so each key counts its visible renderers
+    const [visibleRenderers, setVisibleRenderers] = useState({});
 
-    const onVisibilityChange = useCallback((actionKey, isVisible) => {
-        setVisibility(previous => (previous[actionKey] === isVisible ? previous : {...previous, [actionKey]: isVisible}));
+    const onVisibilityChange = useCallback((actionKey, delta) => {
+        setVisibleRenderers(previous => ({...previous, [actionKey]: (previous[actionKey] || 0) + delta}));
     }, []);
 
     const actionKeys = getActionKeys(targetActionKey);
-    const visibleActionKeys = actionKeys.filter(actionKey => visibility[actionKey]);
+    const visibleActionKeys = actionKeys.filter(actionKey => visibleRenderers[actionKey] > 0);
     const limit = getButtonLimitValue();
 
     return {
         buttonActionKeys: visibleActionKeys.slice(0, limit),
         menuActionKeys: visibleActionKeys.slice(limit),
-        visibilityProbes: actionKeys.map(actionKey => (
-            <DisplayAction
-                key={actionKey}
-                actionKey={actionKey}
-                render={VisibilityProbe}
-                onVisibilityChange={onVisibilityChange}
-            />
-        ))
+        // Each action mounts twice: here to read its visibility, then as its button or menu item
+        visibilityProbes: (
+            <div hidden>
+                {actionKeys.map(actionKey => (
+                    <DisplayAction
+                        key={actionKey}
+                        actionKey={actionKey}
+                        render={VisibilityProbe}
+                        onVisibilityChange={onVisibilityChange}
+                    />
+                ))}
+            </div>
+        )
     };
 };

@@ -1,0 +1,11 @@
+query lockTypes($path: String!) {
+    jcr {
+        nodeByPath(path: $path) {
+            lockInfo {
+                details(language: "en") {
+                    type
+                }
+            }
+        }
+    }
+}

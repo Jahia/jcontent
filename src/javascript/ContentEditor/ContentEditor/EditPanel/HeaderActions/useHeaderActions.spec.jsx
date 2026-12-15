@@ -98,6 +98,13 @@ describe('useHeaderActions', () => {
         expect(placement(mount(<Header/>))).toEqual({buttons: 'first,second', menu: 'third'});
     });
 
+    it('places the actions in priority order, whatever their registration order', () => {
+        addAction('late', 2, Shown);
+        addAction('early', 1, Shown);
+
+        expect(placement(mount(<Header/>))).toEqual({buttons: 'early,late', menu: ''});
+    });
+
     it('counts an action without a component as visible', () => {
         registry.add('action', 'plain', {targets: [`${target}:0`]});
 

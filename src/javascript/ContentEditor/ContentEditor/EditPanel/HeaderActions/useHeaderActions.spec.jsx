@@ -99,10 +99,10 @@ describe('useHeaderActions', () => {
     });
 
     it('places the actions in priority order, whatever their registration order', () => {
-        addAction('late', 2, Shown);
-        addAction('early', 1, Shown);
+        addAction('alpha', 2, Shown);
+        addAction('zulu', 1, Shown);
 
-        expect(placement(mount(<Header/>))).toEqual({buttons: 'early,late', menu: ''});
+        expect(placement(mount(<Header/>))).toEqual({buttons: 'zulu,alpha', menu: ''});
     });
 
     it('counts an action without a component as visible', () => {

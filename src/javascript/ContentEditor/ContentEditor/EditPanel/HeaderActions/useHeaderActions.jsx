@@ -41,7 +41,7 @@ export const useHeaderActions = (targetActionKey = 'content-editor/header/3dots'
     return {
         buttonActionKeys: visibleActionKeys.slice(0, limit),
         menuActionKeys: visibleActionKeys.slice(limit),
-        // Each action mounts twice: here to read its visibility, then as its button or menu item
+        // Each visible action mounts twice: here to read its visibility, then as its button or menu item
         visibilityProbes: (
             <div hidden>
                 {actionKeys.map(actionKey => (

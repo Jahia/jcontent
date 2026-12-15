@@ -167,6 +167,14 @@ describe('useHeaderActions', () => {
         expect(placement(mount(<Header/>))).toEqual({buttons: '', menu: 'first,second'});
     });
 
+    it.each(['1abc', '1.9'])('reads the leading whole number of the limit %p', limit => {
+        setLimit(limit);
+        addAction('first', 0, Shown);
+        addAction('second', 1, Shown);
+
+        expect(placement(mount(<Header/>))).toEqual({buttons: 'first', menu: 'second'});
+    });
+
     it.each([undefined, 'abc'])('shows 5 buttons with the limit %p', limit => {
         setLimit(limit);
         ['a', 'b', 'c', 'd', 'e', 'f'].forEach((key, index) => addAction(key, index, Shown));

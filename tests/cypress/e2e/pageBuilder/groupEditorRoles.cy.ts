@@ -11,55 +11,38 @@ import {
     jfaker,
     revokeRoles
 } from '@jahia/cypress';
-import gql from 'graphql-tag';
 import {ContentEditor, CreateContent, JContent, JContentPageBuilder} from '../../page-object';
+import {staleFixtures} from '../../utils/staleFixtures';
 
-// The editor role given to two site groups on a page, and removed for one group on an area or a content,
-// from the Selenium class editEngine/PermissionsTest (Jahia/selenium#1709).
+// Migrated from the legacy Selenium class editEngine/PermissionsTest (Jahia/selenium#1709), FT-001 to FT-006.
+
+const {uniqueName, removeStaleFixtures} = staleFixtures('grouproles');
+
 describe('Editor role of a group on a page, an area and a content', () => {
-    const prefix = 'grouproles';
-    const siteKey = prefix + jfaker.internet.domainWord({safe: true}).replace(/[^a-z0-9]/gi, '');
+    const siteKey = uniqueName('site');
     const sitePath = `/sites/${siteKey}`;
     const pagePath = `${sitePath}/home/three-areas`;
     const area = (n: number) => `${pagePath}/area-${n}`;
     const richTextPath = `${area(1)}/rich-text`;
-    const groupA = `${prefix}_a_${jfaker.internet.username({safe: true})}`;
-    const groupB = `${prefix}_b_${jfaker.internet.username({safe: true})}`;
-    const newUser = (label: string) => ({
-        username: `${prefix}_${label}_${jfaker.internet.username({safe: true})}`,
-        password: jfaker.internet.password()
-    });
-    // A member of group A only, of group B only, and of both groups
+    const groupA = uniqueName('groupa');
+    const groupB = uniqueName('groupb');
+    const newUser = (label: string) => ({username: uniqueName(label), password: jfaker.internet.password()});
     const memberA = newUser('a');
     const memberB = newUser('b');
     const memberAB = newUser('ab');
     const users = [memberA, memberB, memberAB];
 
-    const deleteStaleFixtures = () => {
-        cy.apollo({
-            fetchPolicy: 'no-cache',
-            query: gql`
-                query staleFixtures($userQuery: String!) {
-                    jcr {
-                        sites: nodeByPath(path: "/sites") { children { nodes { name } } }
-                        users: nodesByQuery(query: $userQuery) { nodes { name } }
-                    }
-                }
-            `,
-            variables: {userQuery: `select * from [jnt:user] where localname() like '${prefix}%'`}
-        }).then(result => {
-            const names = (nodes: {name: string}[]) => nodes.map(node => node.name).filter(name => name.startsWith(prefix));
-            names(result.data.jcr.sites.children.nodes).forEach(name => deleteSite(name));
-            names(result.data.jcr.users.nodes).forEach(name => deleteUser(name));
-        });
-    };
-
-    // Leaves jContent by navigating to the logout URL, so that no late request of the app sets a guest session
-    // cookie over the one of the next login.
+    // A late request of jContent sets a guest session cookie over the next login, unless the page is left first
     const leaveJContent = () => cy.visit('/cms/logout', {failOnStatusCode: false});
 
     const openPageBuilder = (user: {username: string, password: string}): JContentPageBuilder => {
         cy.login(user.username, user.password);
+        cy.request({
+            method: 'POST',
+            url: '/modules/graphql',
+            headers: {Origin: Cypress.config('baseUrl')},
+            body: {query: '{currentUser {node {name}}}'}
+        }).its('body.data.currentUser.node.name').should('eq', user.username);
         return JContent.visit(siteKey, 'en', 'pages/home/three-areas').switchToPageBuilder();
     };
 
@@ -67,16 +50,14 @@ describe('Editor role of a group on a page, an area and a content', () => {
     const shouldHaveCreateButton = (jcontent: JContentPageBuilder, path: string) => {
         const module = jcontent.getModule(path);
         module.getCreateButtons().getButton('New content').should('be.visible');
-        // The selector that shouldHaveNoCreateButton finds empty, found here
         module.get().invoke('attr', 'id').then(id => {
             jcontent.iframe().get().find(`[jahiatype="createbuttons"][data-jahia-parent="${id}"]`).should('exist');
         });
     };
 
-    // Call it after shouldHaveCreateButton on another area of the same page, so that the page has drawn its create
-    // buttons. Without jcr:addChildNodes on the area, the render leaves out its placeholder, and no create button
-    // of the page belongs to the area.
+    // Without jcr:addChildNodes on an area, the render leaves out its placeholder and its create buttons
     const shouldHaveNoCreateButton = (jcontent: JContentPageBuilder, path: string) => {
+        jcontent.iframe().get().find('[jahiatype="createbuttons"]').should('exist');
         const module = jcontent.getModule(path);
         module.get().find('[jahiatype="module"][type="placeholder"]').should('not.exist');
         module.get().invoke('attr', 'id').then(id => {
@@ -108,7 +89,7 @@ describe('Editor role of a group on a page, an area and a content', () => {
     };
 
     before(() => {
-        deleteStaleFixtures();
+        removeStaleFixtures();
         createSite(siteKey, {languages: 'en', templateSet: 'jcontent-test-template', serverName: 'localhost', locale: 'en'});
         addNode({
             parentPathOrId: `${sitePath}/home`,
@@ -134,12 +115,10 @@ describe('Editor role of a group on a page, an area and a content', () => {
         addUserToGroup(memberAB.username, groupA, siteKey);
         addUserToGroup(memberAB.username, groupB, siteKey);
 
-        // On the page, both groups are editors. On area 2, group A loses the role, and on area 1 group B does.
         grantRoles(pagePath, ['editor'], groupA, 'GROUP');
         grantRoles(pagePath, ['editor'], groupB, 'GROUP');
         revokeRoles(area(2), ['editor'], groupA, 'GROUP');
         revokeRoles(area(1), ['editor'], groupB, 'GROUP');
-        // On the rich text of area 1, group A loses the role, and the members of one group only get it back
         revokeRoles(richTextPath, ['editor'], groupA, 'GROUP');
         grantRoles(richTextPath, ['editor'], memberA.username, 'USER');
         grantRoles(richTextPath, ['editor'], memberB.username, 'USER');
@@ -150,7 +129,6 @@ describe('Editor role of a group on a page, an area and a content', () => {
     });
 
     after(() => {
-        cy.apolloClient();
         deleteSite(siteKey);
         users.forEach(user => deleteUser(user.username));
     });

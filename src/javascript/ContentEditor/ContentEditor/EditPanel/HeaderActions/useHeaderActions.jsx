@@ -1,7 +1,7 @@
 import React, {useCallback, useLayoutEffect, useState} from 'react';
 import PropTypes from 'prop-types';
-import {DisplayAction} from '@jahia/ui-extender';
-import {getActionKeys, getButtonLimitValue} from './utils.headerActions';
+import {DisplayAction, registry} from '@jahia/ui-extender';
+import {getButtonLimitValue} from './utils.headerActions';
 
 // An action hides itself with isVisible={false}, or by not calling its renderer at all
 const VisibilityProbe = ({actionKey, isVisible, onVisibilityChange}) => {
@@ -34,7 +34,7 @@ export const useHeaderActions = (targetActionKey = 'content-editor/header/3dots'
         setVisibleRenderers(previous => ({...previous, [actionKey]: (previous[actionKey] || 0) + delta}));
     }, []);
 
-    const actionKeys = getActionKeys(targetActionKey);
+    const actionKeys = registry.find({type: 'action', target: targetActionKey}).map(action => action.key);
     const visibleActionKeys = actionKeys.filter(actionKey => visibleRenderers[actionKey] > 0);
     const limit = getButtonLimitValue();
 

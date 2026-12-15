@@ -28,6 +28,15 @@ export class CompareDialog extends BaseComponent {
         cy.wait(2000);
     }
 
+    // Reloads the staging frame as a publication does, and waits until it shows another page
+    reloadStagingFrame() {
+        this.get().get('iframe[data-sel-role="staging-frame"]').then($frame => {
+            const shownPage = $frame[0].contentDocument;
+            $frame[0].contentWindow.location.reload();
+            cy.wrap($frame).its('0.contentDocument', {timeout: FRAME_LOAD_TIMEOUT}).should('not.equal', shownPage);
+        });
+    }
+
     refresh() {
         // eslint-disable-next-line cypress/no-unnecessary-waiting
         cy.wait(2000);

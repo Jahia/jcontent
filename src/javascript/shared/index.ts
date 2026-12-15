@@ -42,6 +42,11 @@ export {ContentSidePanel} from '../JContent/ContentRoute/ContentLayout/ContentSi
 export {ContentSidePanelNodeFragment} from '../JContent/ContentRoute/ContentLayout/ContentSidePanel.gql-fragments';
 export {cmSetSidePanelSelection} from '../JContent/redux/preview.redux';
 
+// The highlight of "Compare staging vs live", for a module that shows two pages side by side, such
+// as a page and one of its versions. It marks in the new page what differs from the original page:
+// the server compares them with DaisyDiff, and its answer replaces the body of the new page.
+export {useHighlightDifferences, type HighlightDifferencesOptions} from '~/JContent/CompareDialog/useHighlightDifferences';
+
 // Content-editor shared/index.js
 export {ContentEditorContext, ContentEditorContextProvider, useContentEditorContext} from '~/ContentEditor/contexts/ContentEditor';
 export {ContentEditorConfigContext, ContentEditorConfigContextProvider, useContentEditorConfigContext} from '~/ContentEditor/contexts/ContentEditorConfig';

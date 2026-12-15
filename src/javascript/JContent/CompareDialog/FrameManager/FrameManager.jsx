@@ -1,7 +1,7 @@
 import Frame from './Frame';
-import React, {useEffect, useRef} from 'react';
-import {useApolloClient, useQuery, useSubscription} from '@apollo/client';
-import {DiffHtml, RenderUrl} from './FrameManager.gql-queries';
+import React, {useEffect, useRef, useState} from 'react';
+import {useQuery, useSubscription} from '@apollo/client';
+import {RenderUrl} from './FrameManager.gql-queries';
 import {shallowEqual, useSelector} from 'react-redux';
 import styles from './FrameManager.scss';
 import clsx from 'clsx';
@@ -11,12 +11,15 @@ import {useTranslation} from 'react-i18next';
 import {
     SubscribeToPublicationData
 } from '../../PublicationStatus/PublicationNotification/PublicationNotification.gql-subscription';
+import {useHighlightDifferences} from '../useHighlightDifferences';
 
 const FrameManager = () => {
     const {t} = useTranslation('jcontent');
-    const client = useApolloClient();
     const leftFrame = useRef();
     const rightFrame = useRef();
+    // The page that each frame shows, after its last load. A page of another origin gives null.
+    const [stagingPage, setStagingPage] = useState();
+    const [livePage, setLivePage] = useState();
     const {path, showHighlights, reloadCount, language} = useSelector(state => ({
         path: state.jcontent.compareStagingAndLive.path,
         showHighlights: state.jcontent.compareStagingAndLive.showHighlights,
@@ -40,27 +43,7 @@ const FrameManager = () => {
         }
     }, [reloadCount]);
 
-    // Switch highlights based on current state
-    useEffect(() => {
-        if (showHighlights) {
-            const n = leftFrame.current.contentDocument.querySelector('body').outerHTML;
-            const original = rightFrame.current.contentDocument.querySelector('body').outerHTML;
-            client.query({
-                query: DiffHtml,
-                variables: {
-                    original: original,
-                    new: n
-                },
-                fetchPolicy: 'network-only'
-            }).then(resp => {
-                if (resp?.data?.jcontent?.diffHtml) {
-                    leftFrame.current.contentDocument.querySelector('body').outerHTML = resp.data.jcontent.diffHtml;
-                }
-            }).catch(e => console.log('Could not diff html', e));
-        } else {
-            leftFrame.current.contentWindow.location.reload();
-        }
-    }, [client, showHighlights, leftFrame, rightFrame]);
+    useHighlightDifferences({newDocument: stagingPage, originalDocument: livePage, enabled: showHighlights});
 
     // Load frames
     useEffect(() => {
@@ -91,10 +74,10 @@ const FrameManager = () => {
             </div>
             <div className={styles.frameContainer}>
                 <div className={styles.fiftyPercentWidth}>
-                    <Frame ref={leftFrame} role="staging-frame"/>
+                    <Frame ref={leftFrame} role="staging-frame" onLoad={e => setStagingPage(e.currentTarget.contentDocument)}/>
                 </div>
                 <div className={clsx(styles.fiftyPercentWidth, styles.leftMargin)}>
-                    <Frame ref={rightFrame} role="live-frame"/>
+                    <Frame ref={rightFrame} role="live-frame" onLoad={e => setLivePage(e.currentTarget.contentDocument)}/>
                 </div>
             </div>
         </>

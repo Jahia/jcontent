@@ -278,7 +278,7 @@ describe('CE Preview tests', () => {
         });
 
         let probes = 0;
-        // The renders of the node that the preview asks for once the editor comes back to English.
+        // The renders of the node, in each language, that the preview asks for from the switch back to English.
         const rendersAfterSwitch: string[] = [];
         let isBack = false;
         cy.intercept('POST', '**/modules/graphql', request => {
@@ -302,7 +302,7 @@ describe('CE Preview tests', () => {
         contentEditor.switchToSidePanelPreviewTab();
         contentEditor.validateContentIsVisibleInPreview(savedText);
 
-        // A contentEditor.onEdit hook can change the save, so the preview keeps the badge. The qa-module registers one.
+        // The qa-module registers a contentEditor.onEdit hook, which can change the save. The test removes each hook.
         cy.window().its('jahia.uiExtender.registry').then(registry => {
             registry.find({type: 'contentEditor.onEdit'}).forEach(hook => registry.remove('contentEditor.onEdit', hook.key));
         });

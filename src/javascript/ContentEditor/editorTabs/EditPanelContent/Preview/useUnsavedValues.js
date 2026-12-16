@@ -127,10 +127,6 @@ export const useUnsavedValues = () => {
     useEffect(() => {
         if (!support) {
             setState(NO_UNSAVED_VALUES);
-            if (support === false) {
-                setReadForm(form);
-            }
-
             return undefined;
         }
 

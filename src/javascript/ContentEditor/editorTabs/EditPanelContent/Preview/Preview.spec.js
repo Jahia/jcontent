@@ -89,9 +89,11 @@ describe('CE Preview', () => {
     });
 
     it('tells the preview to wait while the hook reads the form', () => {
-        useUnsavedValues.mockReturnValueOnce({isSupported: true, isWaiting: true, unsavedValues: null});
-        const cmp = shallowWithTheme(<CEPreview/>, {}, dsGenericTheme);
-        expect(cmp.find('Preview').prop('isWaiting')).toBe(true);
+        useUnsavedValues.mockReturnValueOnce({isSupported: false, isWaiting: true, unsavedValues: null});
+        expect(shallowWithTheme(<CEPreview/>, {}, dsGenericTheme).find('Preview').prop('isWaiting')).toBe(true);
+
+        useUnsavedValues.mockReturnValueOnce({isSupported: true, isWaiting: false, unsavedValues: null});
+        expect(shallowWithTheme(<CEPreview/>, {}, dsGenericTheme).find('Preview').prop('isWaiting')).toBe(false);
     });
 
     it('sends the unsaved values to the fallback render of a content on a page too', () => {

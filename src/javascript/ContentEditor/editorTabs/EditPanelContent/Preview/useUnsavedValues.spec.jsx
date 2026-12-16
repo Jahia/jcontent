@@ -196,6 +196,15 @@ describe('useUnsavedValues', () => {
         expect(valuesOf(cmp).properties[0].value).toBe('typed');
     });
 
+    it('waits on a form with changes while the server has not answered', () => {
+        useQuery.mockReturnValue({loading: true, data: undefined});
+        useFormikContext.mockReturnValue({dirty: true, values: {text: 'typed'}});
+        const cmp = mount(<Probe/>);
+        wait(cmp);
+        expect(cmp.find('div').prop('data-waiting')).toBe('true');
+        expect(valuesOf(cmp)).toBeNull();
+    });
+
     it('waits again when the form changes its language', () => {
         mockEditor.i18nContext = {en: {values: {text: 'typed'}}, fr: {values: {text: 'saisi'}}};
         useFormikContext.mockReturnValue({dirty: true, values: {text: 'typed'}});

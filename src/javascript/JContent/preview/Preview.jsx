@@ -10,7 +10,8 @@ import {LoaderOverlay} from '~/ContentEditor/DesignSystem/LoaderOverlay';
  * Shared Preview shell.
  *
  * Mounts PreviewFetcher with startTransition so the host form/UI gets render
- * priority (Decision #8). Workspace is driven entirely by previewContext.workspace —
+ * priority (Decision #8). The end of a wait of the caller (isWaiting) mounts it
+ * outside a transition. Workspace is driven entirely by previewContext.workspace —
  * the caller is responsible for managing workspace state.
  *
  * Props:

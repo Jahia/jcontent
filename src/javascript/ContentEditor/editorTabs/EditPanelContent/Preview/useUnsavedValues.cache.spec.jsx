@@ -97,6 +97,19 @@ describe('useUnsavedValues with the cache of app-shell', () => {
         expect(operations).toEqual(['unsavedValuesSupport']);
     });
 
+    it('asks the server again for another node', async () => {
+        const {operations, client} = createClient({data: {jcr: {__typename: 'JCRQuery', workspace: 'EDIT'}}});
+        (await mountOn(client)).unmount();
+
+        mockNodeData.uuid = 'other-uuid';
+        try {
+            await mountOn(client);
+            expect(operations).toEqual(['unsavedValuesSupport', 'unsavedValuesSupport']);
+        } finally {
+            mockNodeData.uuid = 'node-uuid';
+        }
+    });
+
     it('asks a refusing server once for a mounted preview, and again in a new mount', async () => {
         const info = jest.spyOn(console, 'info').mockImplementation(() => {});
         try {

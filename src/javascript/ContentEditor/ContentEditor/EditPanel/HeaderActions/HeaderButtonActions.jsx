@@ -2,7 +2,6 @@ import React from 'react';
 import {DisplayAction} from '@jahia/ui-extender';
 import {getButtonRenderer} from '~/utils/getButtonRenderer';
 import styles from './HeaderButtonActions.scss';
-import {getButtonLimitValue, getMenuActions} from './utils.headerActions';
 import PropTypes from 'prop-types';
 
 const ButtonRenderer = getButtonRenderer({
@@ -12,15 +11,12 @@ const ButtonRenderer = getButtonRenderer({
     }
 });
 
-const HeaderButtonActions = ({targetActionKey}) => {
-    const limit = getButtonLimitValue();
-    const actionsToDisplay = getMenuActions(0, limit, targetActionKey);
-
-    if (actionsToDisplay.length === 0) {
+const HeaderButtonActions = ({actionKeys}) => {
+    if (actionKeys.length === 0) {
         return null;
     }
 
-    const buttons = actionsToDisplay.map(actionKey => (
+    const buttons = actionKeys.map(actionKey => (
         <DisplayAction
             key={actionKey}
             actionKey={actionKey}
@@ -37,7 +33,7 @@ const HeaderButtonActions = ({targetActionKey}) => {
 };
 
 HeaderButtonActions.propTypes = {
-    targetActionKey: PropTypes.string
+    actionKeys: PropTypes.arrayOf(PropTypes.string).isRequired
 };
 
 export default HeaderButtonActions;

@@ -2,18 +2,11 @@ import React, {useState} from 'react';
 import {DisplayAction} from '@jahia/ui-extender';
 import {Button, Menu, MoreVert} from '@jahia/moonstone';
 import {MenuItemRenderer} from '~/JContent/MenuItemRenderer';
-import {getButtonLimitValue, getMenuActions} from './utils.headerActions';
 import PropTypes from 'prop-types';
 
-const HeaderThreeDotsActions = ({targetActionKey}) => {
+const ThreeDotsMenu = ({actionKeys}) => {
     const menuContainerRef = React.useRef(null);
     const [anchorEl, setAnchorEl] = useState(null);
-    const limit = getButtonLimitValue();
-    const actionsToDisplay = getMenuActions(limit, 99, targetActionKey);
-
-    if (actionsToDisplay.length === 0) {
-        return null;
-    }
 
     return (
         <div ref={menuContainerRef}>
@@ -28,7 +21,7 @@ const HeaderThreeDotsActions = ({targetActionKey}) => {
                 transformElOrigin={{vertical: 'top', horizontal: 'right'}}
                 onClose={() => setAnchorEl(null)}
             >
-                {actionsToDisplay.map(actionKey => (
+                {actionKeys.map(actionKey => (
                     <DisplayAction
                         key={actionKey}
                         actionKey={actionKey}
@@ -41,8 +34,15 @@ const HeaderThreeDotsActions = ({targetActionKey}) => {
     );
 };
 
+ThreeDotsMenu.propTypes = {
+    actionKeys: PropTypes.arrayOf(PropTypes.string).isRequired
+};
+
+// The menu unmounts with its last action, so it never comes back open
+const HeaderThreeDotsActions = ({actionKeys}) => (actionKeys.length === 0 ? null : <ThreeDotsMenu actionKeys={actionKeys}/>);
+
 HeaderThreeDotsActions.propTypes = {
-    targetActionKey: PropTypes.string
+    actionKeys: PropTypes.arrayOf(PropTypes.string).isRequired
 };
 
 export default HeaderThreeDotsActions;

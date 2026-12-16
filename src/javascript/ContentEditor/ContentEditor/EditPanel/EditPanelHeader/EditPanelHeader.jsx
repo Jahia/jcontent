@@ -12,7 +12,7 @@ import {HeaderBadges} from '../HeaderBadges';
 import PropTypes from 'prop-types';
 import {ContentPath} from './ContentPath';
 import {buildTabOption} from './editHeaderTabOptions';
-import {HeaderButtonActions, HeaderThreeDotsActions} from '../HeaderActions';
+import {HeaderButtonActions, HeaderThreeDotsActions, useHeaderActions} from '../HeaderActions';
 import {ContentTypeChip} from '../ContentTypeChip';
 import {useNodeChecks} from '@jahia/data-helper';
 import {Constants} from '~/ContentEditor/ContentEditor.constants';
@@ -39,6 +39,7 @@ export const EditPanelHeader = ({
     const {nodeData, site, mode} = useContentEditorContext();
     const {t} = useTranslation('jcontent');
     const [activeTab, setActiveTab] = activeTabState || [];
+    const {buttonActionKeys, menuActionKeys, visibilityProbes} = useHeaderActions(targetActionKey);
 
     // Some tabs may have `requiresAdvancedPermission: true`, we do a single perm check here
     const res = useNodeChecks(
@@ -109,6 +110,7 @@ export const EditPanelHeader = ({
             }
             toolbarLeft={
                 <div className={styles.headerToolBar}>
+                    {visibilityProbes}
                     {!hideLanguageSwitcher && (
                         <>
                             <EditPanelLanguageSwitcher/>
@@ -116,8 +118,8 @@ export const EditPanelHeader = ({
                         </>
                     )}
 
-                    <HeaderButtonActions targetActionKey={targetActionKey}/>
-                    <HeaderThreeDotsActions targetActionKey={targetActionKey}/>
+                    <HeaderButtonActions actionKeys={buttonActionKeys}/>
+                    <HeaderThreeDotsActions actionKeys={menuActionKeys}/>
                 </div>
             }
             toolbarRight={

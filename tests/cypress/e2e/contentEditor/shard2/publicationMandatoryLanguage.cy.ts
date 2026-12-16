@@ -1,6 +1,3 @@
-// Migrated from the legacy Selenium class PublicationProcess (Jahia/selenium#1687), FT-001 to FT-003.
-// FT-004 to FT-007, the live rule of a mandatory language, are migrated to Jahia/jahia-ee.
-
 import {
     addNode,
     Button,
@@ -44,8 +41,7 @@ describe('Publication of a page with a mandatory language', () => {
     });
 
     const openInContentEditor = (path: string, language: string) => {
-        // Over the page builder, the GWT dialogs of a workflow may open inside its iframe: open the
-        // editor over a content folder instead.
+        // Over the page builder, the GWT dialogs of a workflow may open inside its iframe
         const contentEditor = ContentEditor.visit(path, siteKey, language, 'content-folders/contents');
         // The header badges render with the form, so wait for it before reading them
         cy.get('[data-sel-role="submitSave"]').should('be.visible');
@@ -121,9 +117,7 @@ describe('Publication of a page with a mandatory language', () => {
             headerStatus('warning').should('be.visible')
                 .and('have.attr', 'title', tooltips.mandatoryLanguageValid);
 
-            // Jahia/jcontent#3074: "Publish now - fi" is enabled and answers "Publication completed",
-            // though core publishes nothing. The publication goes through the API, so a fix of the
-            // button does not break this test.
+            // Jahia/jcontent#3074: "Publish now - fi" answers "Publication completed", though core publishes nothing
             publishAndWaitJobEnding(pagePath, ['fi']);
 
             cy.log('Nothing was published: the page is not in the live workspace, and its live URL answers 404');
@@ -139,8 +133,7 @@ describe('Publication of a page with a mandatory language', () => {
             headerStatus('warning').should('be.visible')
                 .and('have.attr', 'title', tooltips.mandatoryLanguageUnpublishable);
 
-            // An editor holds no publication permission, so Content Editor never offers "Publish now"
-            // to them. A user who can publish gets the action, disabled.
+            // An editor holds no publication permission, so Content Editor never offers them "Publish now"
             cy.visit('/cms/logout', {failOnStatusCode: false});
             cy.loginAndStoreSession(editorInChief, password);
             const chiefEditor = openInContentEditor(pagePath, 'sv');
@@ -172,8 +165,7 @@ describe('Publication of a page with a mandatory language', () => {
             context.tag('publication', 'multilanguage', 'mandatory-language', 'workflow-lock-other-language', 'testrail-case-1865513');
             cy.loginAndStoreSession(editor, password);
 
-            // The workflow starts from Content Editor, as an editor starts it. The GraphQL mutation
-            // startWorkflow locks the page only, and not its j:translation_fi node.
+            // The GraphQL mutation startWorkflow locks the page only, and not its j:translation_fi node
             openInContentEditor(pagePath, 'fi');
             getComponentByRole(Button, 'startWorkflowMainButton').should('contain', 'fi').click();
             // The publication dashboard of the workflow is a GWT dialog, slow to open on its first use

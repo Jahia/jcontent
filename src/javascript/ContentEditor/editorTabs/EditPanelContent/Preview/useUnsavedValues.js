@@ -12,8 +12,8 @@ import {UnsavedValuesSupportQuery} from './useUnsavedValues.gql-queries';
 
 const DEBOUNCE_DELAY = 500;
 const NO_UNSAVED_VALUES = {unsavedValues: null, isPartial: false};
-// The answers of the server for each Apollo client, by node. A language switch mounts the preview again, and the answer
-// depends on the server and on the node only.
+// The answers of the server for each Apollo client, by node. The answer depends on the server and on the node only, so
+// the preview asks once.
 const supportAnswers = new WeakMap();
 
 const answersOf = client => {

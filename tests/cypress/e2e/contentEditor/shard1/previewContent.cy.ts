@@ -33,6 +33,7 @@ describe('CE Preview tests', () => {
     const updatedText = 'Updated Text ' + uuidv4();
     let isUnsavedValuesSupported = false;
     const unsavedTextName = 'unsavedText';
+    const switchedTextName = 'switchedText';
 
     before(() => {
         cy.apollo({query: unsavedValuesSupportQuery, variables: {node: `/sites/${siteKey}`}, errorPolicy: 'all'}).then(response => {
@@ -63,6 +64,7 @@ describe('CE Preview tests', () => {
 
     after(() => {
         deleteNode(`/sites/${siteKey}/contents/${unsavedTextName}`);
+        deleteNode(`/sites/${siteKey}/contents/${switchedTextName}`);
         deleteNode(`/sites/${siteKey}/home/chocolate,-sweets,-cakes`);
         deleteNode(`/sites/${siteKey}/contents/simpleText`);
         disableModule('jcontent-test-module', siteKey);
@@ -257,6 +259,70 @@ describe('CE Preview tests', () => {
             variables: {path: `/sites/${siteKey}/contents/${unsavedTextName}`},
             fetchPolicy: 'no-cache'
         }).its('data.jcr.nodeByPath.property.value').should('equal', savedText);
+    });
+
+    it('keeps the typed value in the preview through a language switch, and asks the server once', function () {
+        if (!isUnsavedValuesSupported) {
+            this.skip();
+        }
+
+        const savedText = 'Saved Text ' + uuidv4();
+        const savedFrenchText = 'Texte enregistre ' + uuidv4();
+        const typedText = 'Typed Text ' + uuidv4();
+        const path = `/sites/${siteKey}/contents/${switchedTextName}`;
+        addNode({
+            parentPathOrId: `/sites/${siteKey}/contents`,
+            name: switchedTextName,
+            primaryNodeType: 'jnt:text',
+            properties: [{name: 'text', language: 'en', value: savedText}, {name: 'text', language: 'fr', value: savedFrenchText}]
+        });
+
+        let probes = 0;
+        // The renders of the node that the preview asks for once the editor comes back to English.
+        const rendersAfterSwitch: string[] = [];
+        let isBack = false;
+        cy.intercept('POST', '**/modules/graphql', request => {
+            const operations = Array.isArray(request.body) ? request.body : [request.body];
+            operations.forEach(operation => {
+                if (operation?.operationName === 'unsavedValuesSupport') {
+                    probes += 1;
+                }
+
+                const variables = operation?.variables ?? {};
+                if (isBack && operation?.operationName?.startsWith('previewQuery') && variables.path === path) {
+                    rendersAfterSwitch.push(`${variables.language} ${variables.unsavedValues ? 'unsaved' : 'stored'}`);
+                }
+            });
+        });
+
+        cy.loginAndStoreSession();
+        const jcontent = JContent.visit(siteKey, 'en', `content-folders/contents/${switchedTextName}`);
+        const contentEditor = jcontent.editContent();
+        contentEditor.switchToAdvancedMode();
+        contentEditor.switchToSidePanelPreviewTab();
+        contentEditor.validateContentIsVisibleInPreview(savedText);
+
+        // A contentEditor.onEdit hook can change the save, so the preview keeps the badge. The qa-module registers one.
+        cy.window().its('jahia.uiExtender.registry').then(registry => {
+            registry.find({type: 'contentEditor.onEdit'}).forEach(hook => registry.remove('contentEditor.onEdit', hook.key));
+        });
+
+        contentEditor.getSmallTextField('jnt:text_text').addNewValue(typedText);
+        contentEditor.validateContentIsVisibleInPreview(typedText);
+
+        contentEditor.getLanguageSwitcherAdvancedMode().selectLangByValue('fr');
+        contentEditor.validateContentIsVisibleInPreview(savedFrenchText);
+        cy.then(() => {
+            isBack = true;
+        });
+        contentEditor.getLanguageSwitcherAdvancedMode().selectLangByValue('en');
+        contentEditor.validateContentIsVisibleInPreview(typedText);
+
+        cy.then(() => {
+            // The switch first renders the language that the editor leaves, which is not the subject of this test.
+            const englishRenders = rendersAfterSwitch.filter(render => render.startsWith('en'));
+            expect({probes, englishRenders}, `renders: ${rendersAfterSwitch.join(', ')}`).to.deep.equal({probes: 1, englishRenders: ['en unsaved']});
+        });
     });
 
     describe('via PageComposer', {testIsolation: false}, () => {

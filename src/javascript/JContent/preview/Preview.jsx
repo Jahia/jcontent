@@ -4,6 +4,7 @@ import {Paper} from '@material-ui/core';
 import {Button, Maximize, Minimize} from '@jahia/moonstone';
 import styles from './Preview.scss';
 import {PreviewFetcher} from './PreviewFetcher';
+import {LoaderOverlay} from '~/ContentEditor/DesignSystem/LoaderOverlay';
 
 /**
  * Shared Preview shell.
@@ -16,6 +17,7 @@ import {PreviewFetcher} from './PreviewFetcher';
  *   previewContext       — includes workspace; passed through unchanged to PreviewFetcher
  *   nodeData             — { isPage, path, displayableNode } for IframeViewer zoom
  *   isFullScreen         — controlled externally (Decision #6)
+ *   isWaiting            — the caller prepares previewContext, so the preview loads nothing yet
  *   onFullScreenToggle   — optional; renders fullscreen button when provided
  *   onRefetchReady       — (refetch) => void — wire to caller's refetch bus (Decision #4)
  *   onRefetchInvalidated — () => void (Decision #4)
@@ -28,6 +30,7 @@ export const Preview = ({
     fallbackPreviewContext = null,
     nodeData = null,
     isFullScreen = false,
+    isWaiting = false,
     onFullScreenToggle = null,
     onRefetchReady = null,
     onRefetchInvalidated = null,
@@ -71,7 +74,8 @@ export const Preview = ({
                     )}
                 </div>
             )}
-            {shouldDisplay && (
+            {isWaiting && <LoaderOverlay/>}
+            {shouldDisplay && !isWaiting && (
                 <PreviewFetcher
                     key={useFallback ? 'fallback' : 'primary'}
                     isFullScreen={isFullScreen}
@@ -95,6 +99,7 @@ Preview.propTypes = {
     fallbackPreviewContext: PropTypes.object,
     nodeData: PropTypes.object,
     isFullScreen: PropTypes.bool,
+    isWaiting: PropTypes.bool,
     onFullScreenToggle: PropTypes.func,
     onRefetchReady: PropTypes.func,
     onRefetchInvalidated: PropTypes.func,

@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {useFormikContext} from 'formik';
-import {useQuery} from '@apollo/client';
+import {useApolloClient, useQuery} from '@apollo/client';
 import {isEqual} from 'lodash';
 import {registry} from '@jahia/ui-extender';
 import {useContentEditorContext, useContentEditorSectionContext} from '~/ContentEditor/contexts';
@@ -12,6 +12,60 @@ import {UnsavedValuesSupportQuery} from './useUnsavedValues.gql-queries';
 
 const DEBOUNCE_DELAY = 500;
 const NO_UNSAVED_VALUES = {unsavedValues: null, isPartial: false};
+// The answers of the server for each Apollo client, by node. A language switch mounts the preview again, and the answer
+// depends on the server and on the node only.
+const supportAnswers = new WeakMap();
+
+const answersOf = client => {
+    if (!supportAnswers.has(client)) {
+        supportAnswers.set(client, new Map());
+    }
+
+    return supportAnswers.get(client);
+};
+
+/**
+ * Asks the server once whether it shows unsaved values of a node.
+ * @returns {boolean|undefined} the answer, or undefined while the server has not answered
+ */
+const useUnsavedValuesSupport = node => {
+    const answers = answersOf(useApolloClient());
+    const known = answers.get(node);
+    const supportContext = useUnsavedValuesContext('support');
+    // The cache of app-shell answers every jcr root with the entity of its workspace, so the probe skips the cache.
+    const {data, error} = useQuery(UnsavedValuesSupportQuery, {
+        variables: {node},
+        fetchPolicy: 'no-cache',
+        errorPolicy: 'all',
+        context: supportContext,
+        skip: known !== undefined
+    });
+    // An older server refuses the probe with a GraphQL error, and so does a server that shows no unsaved values of this
+    // node, such as a node under /modules. A network error says nothing about the server, so the next mount asks again.
+    const isRefused = Boolean(error?.graphQLErrors?.length);
+    let answer;
+    if (error) {
+        answer = false;
+    } else if (data?.jcr?.workspace) {
+        answer = true;
+    }
+
+    useEffect(() => {
+        if (answer === true || isRefused) {
+            answers.set(node, answer);
+        }
+    }, [answers, node, answer, isRefused]);
+
+    useEffect(() => {
+        if (isRefused) {
+            console.info('The preview shows the unsaved values on save only:', error.graphQLErrors.map(e => e.message).join('; '));
+        } else if (error) {
+            console.error('The preview could not ask the server about unsaved values', error);
+        }
+    }, [error, isRefused]);
+
+    return known ?? answer;
+};
 
 /**
  * Reads the form for the preview. The unsaved values take the shape of the save: the properties that the form sets and
@@ -45,47 +99,51 @@ export const readUnsavedValues = ({nodeData, values, i18nContext, sections, lang
 
 /**
  * Follows the unsaved values of the form for the preview, once the editor stops typing.
- * @returns {{isSupported: boolean, unsavedValues: object|null, isPartial: boolean}} whether the server shows unsaved
- * values, the values to show, and whether the form holds a change that the preview cannot show
+ * @returns {{isSupported: boolean, isWaiting: boolean, unsavedValues: object|null, isPartial: boolean}} whether the
+ * server shows unsaved values, whether the values of a form with changes are not read yet, the values to show, and
+ * whether the form holds a change that the preview cannot show
  */
 export const useUnsavedValues = () => {
     const {dirty, values} = useFormikContext();
     const {nodeData, lang, i18nContext} = useContentEditorContext();
     const {sections} = useContentEditorSectionContext();
-    const supportContext = useUnsavedValuesContext('support');
-    // The cache of app-shell answers every jcr root with the entity of its workspace, so the probe skips the cache.
-    const {data, error} = useQuery(UnsavedValuesSupportQuery, {
-        variables: {node: nodeData.uuid},
-        fetchPolicy: 'no-cache',
-        errorPolicy: 'all',
-        context: supportContext
-    });
-    const isSupported = Boolean(data?.jcr?.workspace) && !error;
+    const support = useUnsavedValuesSupport(nodeData.uuid);
     const [state, setState] = useState(NO_UNSAVED_VALUES);
+    // The form of a node in a language takes the changes that the editor made before a language switch only after its
+    // first render. Until the first read of that form, the values of the hook are not the values of the form.
+    const form = `${nodeData.uuid}|${lang}`;
+    const [readForm, setReadForm] = useState(null);
+    const hasChanges = dirty || Boolean(i18nContext.shared || i18nContext[lang]);
 
     useEffect(() => {
-        // An older server refuses the probe with a GraphQL error, and so does a server that shows no unsaved values of
-        // this node, such as a node under /modules.
-        if (error?.graphQLErrors?.length) {
-            console.info('The preview shows the unsaved values on save only:', error.graphQLErrors.map(e => e.message).join('; '));
-        } else if (error) {
-            console.error('The preview could not ask the server about unsaved values', error);
-        }
-    }, [error]);
-
-    useEffect(() => {
-        if (!isSupported || !dirty) {
+        if (!support) {
             setState(NO_UNSAVED_VALUES);
+            if (support === false) {
+                setReadForm(form);
+            }
+
+            return undefined;
+        }
+
+        if (!hasChanges) {
+            setState(NO_UNSAVED_VALUES);
+            setReadForm(form);
             return undefined;
         }
 
         const timeout = setTimeout(() => {
-            const next = readUnsavedValues({nodeData, values, i18nContext, sections, lang});
+            const next = dirty ? readUnsavedValues({nodeData, values, i18nContext, sections, lang}) : NO_UNSAVED_VALUES;
             // The same values keep the same object, so the preview does not render them again.
             setState(previous => (isEqual(previous, next) ? previous : next));
+            setReadForm(form);
         }, DEBOUNCE_DELAY);
         return () => clearTimeout(timeout);
-    }, [isSupported, dirty, values, nodeData, lang, i18nContext, sections]);
+    }, [support, dirty, values, nodeData, lang, i18nContext, sections, form, hasChanges]);
 
-    return {isSupported, unsavedValues: state.unsavedValues, isPartial: state.isPartial};
+    return {
+        isSupported: support === true,
+        isWaiting: support !== false && readForm !== form && hasChanges,
+        unsavedValues: state.unsavedValues,
+        isPartial: state.isPartial
+    };
 };

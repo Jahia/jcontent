@@ -12,25 +12,32 @@ import {UnsavedValuesSupportQuery} from './useUnsavedValues.gql-queries';
 
 const DEBOUNCE_DELAY = 500;
 const NO_UNSAVED_VALUES = {unsavedValues: null, isPartial: false};
-// The answers of the server for each Apollo client, by node. The answer depends on the server and on the node only, so
-// the preview asks once.
-const supportAnswers = new WeakMap();
+// The nodes whose unsaved values the server of each Apollo client shows.
+const supportedNodes = new WeakMap();
 
-const answersOf = client => {
-    if (!supportAnswers.has(client)) {
-        supportAnswers.set(client, new Map());
+const supportedNodesOf = client => {
+    if (!supportedNodes.has(client)) {
+        supportedNodes.set(client, new Set());
     }
 
-    return supportAnswers.get(client);
+    return supportedNodes.get(client);
 };
 
 /**
- * Asks the server once whether it shows unsaved values of a node.
+ * Asks the server whether it shows unsaved values of a node. A server that shows them is not asked again, and a server
+ * that refuses is asked again by the next mount of the preview.
  * @returns {boolean|undefined} the answer, or undefined while the server has not answered
  */
 const useUnsavedValuesSupport = node => {
-    const answers = answersOf(useApolloClient());
-    const known = answers.get(node);
+    const supported = supportedNodesOf(useApolloClient());
+    const [refusedNode, setRefusedNode] = useState(null);
+    let known;
+    if (supported.has(node)) {
+        known = true;
+    } else if (refusedNode === node) {
+        known = false;
+    }
+
     const supportContext = useUnsavedValuesContext('support');
     // The cache of app-shell answers every jcr root with the entity of its workspace, so the probe skips the cache.
     const {data, error} = useQuery(UnsavedValuesSupportQuery, {
@@ -41,7 +48,7 @@ const useUnsavedValuesSupport = node => {
         skip: known !== undefined
     });
     // An older server refuses the probe with a GraphQL error, and so does a server that shows no unsaved values of this
-    // node, such as a node under /modules. A network error says nothing about the server, so the next mount asks again.
+    // node, such as a node under /modules. A network error says nothing about the server.
     const isRefused = Boolean(error?.graphQLErrors?.length);
     let answer;
     if (error) {
@@ -51,10 +58,12 @@ const useUnsavedValuesSupport = node => {
     }
 
     useEffect(() => {
-        if (answer === true || isRefused) {
-            answers.set(node, answer);
+        if (answer === true) {
+            supported.add(node);
+        } else if (isRefused) {
+            setRefusedNode(node);
         }
-    }, [answers, node, answer, isRefused]);
+    }, [supported, node, answer, isRefused]);
 
     useEffect(() => {
         if (isRefused) {

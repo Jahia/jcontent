@@ -97,16 +97,22 @@ describe('useUnsavedValues with the cache of app-shell', () => {
         expect(operations).toEqual(['unsavedValuesSupport']);
     });
 
-    it('asks an older server once, and logs its refusal once', async () => {
+    it('asks a refusing server once for a mounted preview, and again in a new mount', async () => {
         const info = jest.spyOn(console, 'info').mockImplementation(() => {});
         try {
-            const {operations, client} = createClient({errors: [{message: 'Unknown argument "unsavedValues" on field "jcr"'}]});
-            (await mountOn(client)).unmount();
-            const second = await mountOn(client);
+            const {operations, client} = createClient({errors: [{message: 'The unsaved values of this query could not open'}]});
+            const first = await mountOn(client);
+            await act(async () => {
+                await client.reFetchObservableQueries();
+            });
 
-            expect(second.find('div').prop('data-supported')).toBe('false');
+            expect(first.find('div').prop('data-supported')).toBe('false');
             expect(operations).toEqual(['unsavedValuesSupport']);
             expect(info).toHaveBeenCalledTimes(1);
+
+            first.unmount();
+            await mountOn(client);
+            expect(operations).toEqual(['unsavedValuesSupport', 'unsavedValuesSupport']);
         } finally {
             info.mockRestore();
         }

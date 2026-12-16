@@ -227,6 +227,7 @@ describe('useUnsavedValues', () => {
 
     it('does not wait on a form with no change, or on a server that refuses unsaved values', () => {
         useFormikContext.mockReturnValue({dirty: false, values: {}});
+        useQuery.mockReturnValue({loading: true, data: undefined});
         expect(mount(<Probe/>).find('div').prop('data-waiting')).toBe('false');
 
         const info = jest.spyOn(console, 'info').mockImplementation(() => {});

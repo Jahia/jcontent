@@ -1,15 +1,7 @@
-import gql from 'graphql-tag';
 import {PredefinedFragments} from '@jahia/data-helper';
+import {graphql} from 'gql';
 
-export const DiffHtml = gql`
-    query DiffHtml($original: String!, $new: String!) {
-        jcontent {
-            diffHtml(newHtml: $original, originalHtml: $new)
-        }
-    }
-`;
-
-export const RenderUrl = gql`
+export const RenderUrl = graphql(`
     query RenderUrl($path: String!, $language: String!) {
         jcr {
             result: nodeByPath(path: $path) {
@@ -23,5 +15,4 @@ export const RenderUrl = gql`
             }
         }
     }
-    ${PredefinedFragments.nodeCacheRequiredFields.gql}
-`;
+`, [PredefinedFragments.nodeCacheRequiredFields.gql]);

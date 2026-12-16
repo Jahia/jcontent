@@ -51,6 +51,23 @@ describe('Compare staging/live tests', () => {
         compareDialog.getStagingFrame().find('span[class="diff-html-added"]').should('not.exist');
     });
 
+    it('should highlight changes again after the staging frame reloads', () => {
+        const jcontent = JContent.visit(siteKey, 'en', path);
+        const compareDialog = jcontent.getCompareDialog();
+        compareDialog.get().get('h1').contains('Compare staging vs live version').should('exist');
+
+        // Wait until frames are loaded before proceeding
+        compareDialog.getStagingFrame();
+        compareDialog.getLiveFrame();
+
+        compareDialog.highlightToggle();
+        compareDialog.getStagingFrame().find('span[class="diff-html-added"]').should('exist');
+        compareDialog.reloadStagingFrame();
+        // The highlight replaces the body of the reloaded page, so each retry reads the body again
+        compareDialog.get().get('iframe[data-sel-role="staging-frame"]')
+            .its('0.contentDocument.body.innerHTML').should('contain', 'diff-html-added');
+    });
+
     it('should refresh to original state', () => {
         const jcontent = JContent.visit(siteKey, 'en', path);
         const compareDialog = jcontent.getCompareDialog();

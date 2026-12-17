@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import {useTranslation} from 'react-i18next';
 import {DisplayActions} from '@jahia/ui-extender';
 import {getButtonRenderer} from '~/utils/getButtonRenderer';
 import styles from './ContentHistory.scss';
@@ -16,13 +17,34 @@ HistoryActionRenderer.propTypes = {
     tooltipLabel: PropTypes.string
 };
 
+const HistoryActionIconRenderer = props => {
+    const {buttonLabelNamespace, buttonLabel, buttonLabelParams, tooltipLabel, tooltipParams, tooltipProps} = props;
+    const {t} = useTranslation(buttonLabelNamespace);
+    if (!tooltipLabel) {
+        return <IconRenderer {...props}/>;
+    }
+
+    // A label in tooltipProps replaces the tooltip that getButtonRenderer builds, so the icon keeps its name beside the reason
+    const label = `${t(buttonLabel, buttonLabelParams)}: ${t(tooltipLabel, tooltipParams)}`;
+    return <IconRenderer {...props} tooltipProps={{...tooltipProps, label}}/>;
+};
+
+HistoryActionIconRenderer.propTypes = {
+    buttonLabelNamespace: PropTypes.string,
+    buttonLabel: PropTypes.string,
+    buttonLabelParams: PropTypes.object,
+    tooltipLabel: PropTypes.string,
+    tooltipParams: PropTypes.object,
+    tooltipProps: PropTypes.object
+};
+
 /** The actions that other modules register on the `sidePanelHistoryActions` target, at the end of the filter row. */
 export const HistoryActions = ({isNarrow, ...context}) => (
     <div className={styles.actions} data-sel-role="history-actions">
         {/* DisplayAction keeps the renderer it mounted with, so the key remounts it on a new width */}
         <DisplayActions key={isNarrow ? 'narrow' : 'wide'}
                         target="sidePanelHistoryActions"
-                        render={isNarrow ? IconRenderer : HistoryActionRenderer}
+                        render={isNarrow ? HistoryActionIconRenderer : HistoryActionRenderer}
                         {...context}/>
     </div>
 );

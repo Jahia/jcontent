@@ -46,4 +46,11 @@ describe('HistoryActions', () => {
         expect(action.find(Button).prop('label')).toBeNull();
         expect(action.find(Tooltip).prop('label')).toBe('translated_label.viewVersions');
     });
+
+    it('shows the label before the reason in the tooltip of a narrow row', () => {
+        const action = renderAction(true, {isDisabled: true, tooltipLabel: 'label.noVersion'});
+
+        expect(action.find(Button).prop('label')).toBeNull();
+        expect(action.find(Tooltip).prop('label')).toBe('translated_label.viewVersions: translated_label.noVersion');
+    });
 });

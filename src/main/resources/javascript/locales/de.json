@@ -922,6 +922,7 @@
         "modifiedBy": "Geändert Von",
         "filterByAction": "Nach Aktion filtern",
         "allActions": "Alle Aktionen",
+        "actionTooltip": "{{label}}: {{reason}}",
         "noEntries": "Keine Verlaufseinträge gefunden",
         "errorLoading": "Fehler beim Laden des Verlaufs",
         "actions": {

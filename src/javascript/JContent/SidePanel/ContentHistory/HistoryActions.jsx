@@ -17,15 +17,18 @@ HistoryActionRenderer.propTypes = {
     tooltipLabel: PropTypes.string
 };
 
+// By default i18next escapes an interpolated value, and React already escapes the text of the tooltip
+export const getActionTooltip = (t, label, reason) => t('jcontent:label.contentEditor.history.actionTooltip', {label, reason, interpolation: {escapeValue: false}});
+
 const HistoryActionIconRenderer = props => {
     const {buttonLabelNamespace, buttonLabel, buttonLabelParams, tooltipLabel, tooltipParams, tooltipProps} = props;
     const {t} = useTranslation(buttonLabelNamespace);
-    if (!tooltipLabel) {
+    if (!tooltipLabel || !buttonLabel) {
         return <IconRenderer {...props}/>;
     }
 
     // A label in tooltipProps replaces the tooltip that getButtonRenderer builds, so the icon keeps its name beside the reason
-    const label = `${t(buttonLabel, buttonLabelParams)}: ${t(tooltipLabel, tooltipParams)}`;
+    const label = getActionTooltip(t, t(buttonLabel, buttonLabelParams), t(tooltipLabel, tooltipParams));
     return <IconRenderer {...props} tooltipProps={{...tooltipProps, label}}/>;
 };
 

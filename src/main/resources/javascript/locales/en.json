@@ -932,6 +932,7 @@
         "modifiedBy": "Modified By",
         "filterByAction": "Filter by action",
         "allActions": "All actions",
+        "actionTooltip": "{{label}}: {{reason}}",
         "noEntries": "No history entries found",
         "errorLoading": "Error loading history",
         "actions": {

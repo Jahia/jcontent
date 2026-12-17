@@ -923,6 +923,7 @@
         "modifiedBy": "Modifié Par",
         "filterByAction": "Filtrer par action",
         "allActions": "Toutes les actions",
+        "actionTooltip": "{{label}} : {{reason}}",
         "noEntries": "Aucune entrée d'historique trouvée",
         "errorLoading": "Erreur lors du chargement de l'historique",
         "actions": {

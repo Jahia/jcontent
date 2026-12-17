@@ -20,7 +20,7 @@ describe('ContentHistory', () => {
 
     beforeEach(() => {
         disconnect = jest.fn();
-        global.ResizeObserver = jest.fn(callback => ({
+        globalThis.ResizeObserver = jest.fn(callback => ({
             observe: element => {
                 if (element.dataset.selRole === 'history-action-filter') {
                     resizeFilterRow = width => act(() => callback([{contentRect: {width}}]));
@@ -32,7 +32,7 @@ describe('ContentHistory', () => {
     });
 
     afterEach(() => {
-        delete global.ResizeObserver;
+        delete globalThis.ResizeObserver;
     });
 
     it('passes the context of the side panel to the history actions', () => {

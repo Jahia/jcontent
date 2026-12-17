@@ -38,11 +38,7 @@ describe('ContentHistory', () => {
     it('passes the context of the side panel to the history actions', () => {
         const actions = mount(<ContentHistory/>).find(HistoryActions);
 
-        expect(actions.prop('path')).toBe('/sites/digitall/home');
-        expect(actions.prop('nodeData')).toBe(nodeData);
-        expect(actions.prop('lang')).toBe('fr');
-        expect(actions.prop('mode')).toBe('pages');
-        expect(actions.prop('isJContent')).toBe(true);
+        expect(actions.props()).toMatchObject({path: '/sites/digitall/home', nodeData, lang: 'fr', mode: 'pages', isJContent: true});
     });
 
     it('shows the actions as icons when the filter row is narrower than 360 px', () => {

@@ -27,9 +27,8 @@ const HistoryActionIconRenderer = props => {
         return <IconRenderer {...props}/>;
     }
 
-    // A label in tooltipProps replaces the tooltip that getButtonRenderer builds, so the icon keeps its name beside the reason
     const label = getActionTooltip(t, t(buttonLabel, buttonLabelParams), t(tooltipLabel, tooltipParams));
-    return <IconRenderer {...props} tooltipProps={{...tooltipProps, label}}/>;
+    return <IconRenderer {...props} tooltipProps={{label, ...tooltipProps}}/>;
 };
 
 HistoryActionIconRenderer.propTypes = {

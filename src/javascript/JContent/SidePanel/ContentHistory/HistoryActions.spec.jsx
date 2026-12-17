@@ -11,7 +11,13 @@ import {getActionTooltip, HistoryActions} from './HistoryActions';
 jest.mock('@jahia/ui-extender', () => ({DisplayActions: () => null}));
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key, options) => (options?.reason ? `${key}(${options.label}, ${options.reason})` : `translated_${key}`)
+        t: (key, options) => {
+            if (options?.reason) {
+                return `${key}(${options.label}, ${options.reason})`;
+            }
+
+            return options ? `translated_${key}(${Object.values(options).join(', ')})` : `translated_${key}`;
+        }
     })
 }));
 
@@ -62,6 +68,25 @@ describe('HistoryActions', () => {
         expect(action.find(Button).prop('label')).toBeNull();
         expect(action.find(Tooltip).prop('label'))
             .toBe('jcontent:label.contentEditor.history.actionTooltip(translated_label.viewVersions, translated_label.noVersion)');
+    });
+
+    it('passes the params and the tooltip props of an action to the tooltip of a narrow row', () => {
+        const action = renderAction(true, {
+            buttonLabelParams: {count: 2},
+            tooltipLabel: 'label.noVersion',
+            tooltipParams: {language: 'fr'},
+            tooltipProps: {className: 'history-action-tooltip'}
+        });
+
+        expect(action.find(Tooltip).prop('label'))
+            .toBe('jcontent:label.contentEditor.history.actionTooltip(translated_label.viewVersions(2), translated_label.noVersion(fr))');
+        expect(action.find(Tooltip).prop('className')).toBe('history-action-tooltip');
+    });
+
+    it('keeps the tooltip text that an action gives in a narrow row', () => {
+        const action = renderAction(true, {tooltipLabel: 'label.noVersion', tooltipProps: {label: 'Opens the versions'}});
+
+        expect(action.find(Tooltip).prop('label')).toBe('Opens the versions');
     });
 
     it.each([undefined, ''])('shows the reason alone in the tooltip of a narrow row when the label is %p', buttonLabel => {

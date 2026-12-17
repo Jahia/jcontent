@@ -1,4 +1,14 @@
-import {addNode, createSite, deleteNode, deleteSite, enableModule} from '@jahia/cypress';
+import {
+    addNode,
+    context,
+    createSite,
+    deleteNode,
+    deleteSite,
+    enableModule,
+    getNodeByPath,
+    jfaker,
+    setNodeProperty
+} from '@jahia/cypress';
 import {CategoryManager, JContent} from '../../../page-object';
 
 const siteKey = 'categoriesSite';
@@ -193,5 +203,105 @@ describe('Categories tests', () => {
         const categoryFieldReopen = editorReopen.getChoiceTreeField('jmix:categorized_j:defaultCategory', true);
         categoryFieldReopen.getValues().should('contain', 'cat éàü & spécial');
         editorReopen.cancel();
+    });
+});
+
+describe('Category choicelist labels per language', () => {
+    const labelsSiteKey = `catlabels${jfaker.string.alphanumeric({length: 8, casing: 'lower'})}`;
+    const categoryPrefix = 'catlabels-';
+    const categoryName = `${categoryPrefix}${jfaker.string.alphanumeric({length: 8, casing: 'lower'})}`;
+    const categoryTitle = `Title ${jfaker.string.alphanumeric({length: 8, casing: 'lower'})}`;
+    const listCategories = 'qant:employee_listCategories';
+
+    const setUntranslatedContent = (mixLanguage: boolean) => {
+        setNodeProperty(`/sites/${labelsSiteKey}`, 'j:mixLanguage', String(mixLanguage), 'en');
+        setNodeProperty(`/sites/${labelsSiteKey}`, 'j:allowsUnlistedLanguages', 'false', 'en');
+    };
+
+    const selectCategoryInNewEmployee = () => {
+        const contentEditor = JContent.visit(labelsSiteKey, 'en', 'content-folders/contents').createContent('qant:employee');
+        cy.get(`[name="${listCategories}"] [role="listbox"]`).click();
+        cy.get(`[name="${listCategories}"] menu [role="option"]`).contains(categoryTitle).click();
+        return contentEditor;
+    };
+
+    const switchToFrench = (contentEditor: ReturnType<typeof selectCategoryInNewEmployee>) => {
+        cy.intercept('POST', '**/modules/graphql', req => {
+            const body = JSON.stringify(req.body);
+            if (body.includes('"operationName":"createForm"') && body.includes('"language":"fr"')) {
+                req.alias = 'createFormFr';
+            }
+        });
+        contentEditor.getLanguageSwitcher().selectLangByValue('fr');
+        cy.wait('@createFormFr');
+    };
+
+    const shouldShowLabel = (label: string, notLabel: string) => {
+        cy.get(`[name="${listCategories}"] [role="listbox"]`).should('contain', label).and('not.contain', notLabel);
+    };
+
+    before(() => {
+        getNodeByPath(categoriesPath, [], 'en', ['jnt:category']).then(result => {
+            result.data.jcr.nodeByPath.children.nodes
+                .filter((node: {name: string}) => node.name.startsWith(categoryPrefix))
+                .forEach((node: {name: string}) => deleteNode(`${categoriesPath}/${node.name}`));
+        });
+        createSite(labelsSiteKey, {languages: 'en,fr', templateSet: 'jcontent-test-template', serverName: 'localhost', locale: 'en'});
+        enableModule('qa-module', labelsSiteKey);
+        addNode({
+            parentPathOrId: categoriesPath,
+            name: categoryName,
+            primaryNodeType: 'jnt:category',
+            properties: [{name: 'jcr:title', language: 'en', value: categoryTitle}]
+        });
+    });
+
+    after(() => {
+        deleteSite(labelsSiteKey);
+        deleteNode(`${categoriesPath}/${categoryName}`);
+    });
+
+    beforeEach(() => {
+        cy.loginAndStoreSession();
+    });
+
+    describe('with untranslated content set to never', () => {
+        before(() => {
+            setUntranslatedContent(false);
+        });
+
+        it('shows the category title in a language where the title exists', () => {
+            context.tag('content-editor', 'categories');
+            selectCategoryInNewEmployee();
+            shouldShowLabel(categoryTitle, categoryName);
+        });
+
+        it('falls back to the system name in a language with no title', () => {
+            context.tag('content-editor', 'categories', 'multilanguage');
+            const contentEditor = selectCategoryInNewEmployee();
+            switchToFrench(contentEditor);
+            shouldShowLabel(categoryName, categoryTitle);
+            contentEditor.create();
+        });
+    });
+
+    describe('with untranslated content set to only for languages supported by the website', () => {
+        before(() => {
+            setUntranslatedContent(true);
+        });
+
+        it('shows the category title in the default language', () => {
+            context.tag('content-editor', 'categories', 'content-creation');
+            selectCategoryInNewEmployee();
+            shouldShowLabel(categoryTitle, categoryName);
+        });
+
+        it('shows the title of the default language in a language with no title', () => {
+            context.tag('content-editor', 'categories', 'content-creation', 'multilanguage');
+            const contentEditor = selectCategoryInNewEmployee();
+            switchToFrench(contentEditor);
+            shouldShowLabel(categoryTitle, categoryName);
+            contentEditor.create();
+        });
     });
 });

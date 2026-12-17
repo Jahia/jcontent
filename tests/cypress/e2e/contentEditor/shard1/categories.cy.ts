@@ -225,6 +225,17 @@ describe('Category choicelist labels per language', () => {
         return contentEditor;
     };
 
+    const switchToFrench = (contentEditor: ReturnType<typeof selectCategoryInNewEmployee>) => {
+        cy.intercept('POST', '**/modules/graphql', req => {
+            const body = JSON.stringify(req.body);
+            if (body.includes('"operationName":"createForm"') && body.includes('"language":"fr"')) {
+                req.alias = 'createFormFr';
+            }
+        });
+        contentEditor.getLanguageSwitcher().selectLangByValue('fr');
+        cy.wait('@createFormFr');
+    };
+
     const shouldShowLabel = (label: string, notLabel: string) => {
         cy.get(`[name="${listCategories}"] [role="listbox"]`).should('contain', label).and('not.contain', notLabel);
     };
@@ -268,7 +279,7 @@ describe('Category choicelist labels per language', () => {
         it('falls back to the system name in a language with no title', () => {
             context.tag('content-editor', 'categories', 'multilanguage');
             const contentEditor = selectCategoryInNewEmployee();
-            contentEditor.getLanguageSwitcher().selectLangByValue('fr');
+            switchToFrench(contentEditor);
             shouldShowLabel(categoryName, categoryTitle);
             contentEditor.create();
         });
@@ -288,7 +299,7 @@ describe('Category choicelist labels per language', () => {
         it('shows the title of the default language in a language with no title', () => {
             context.tag('content-editor', 'categories', 'content-creation', 'multilanguage');
             const contentEditor = selectCategoryInNewEmployee();
-            contentEditor.getLanguageSwitcher().selectLangByValue('fr');
+            switchToFrench(contentEditor);
             shouldShowLabel(categoryTitle, categoryName);
             contentEditor.create();
         });

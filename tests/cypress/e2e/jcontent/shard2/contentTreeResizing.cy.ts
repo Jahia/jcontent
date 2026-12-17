@@ -70,7 +70,10 @@ describe('Content tree resizing', () => {
     it('does not shrink the content tree below its minimum width', () => {
         context.tag('jcontent', 'lefttree-resizing');
         navWidth().then(defaultWidth => {
-            dragHandle(MIN_WIDTH - defaultWidth - 1);
+            // The default width is the minimum, so widen first: a drag that does nothing then fails
+            dragHandle(100);
+            shouldHaveWidth(defaultWidth + 100);
+            dragHandle(MIN_WIDTH - (defaultWidth + 100) - 1);
             shouldHaveWidth(MIN_WIDTH);
         });
     });

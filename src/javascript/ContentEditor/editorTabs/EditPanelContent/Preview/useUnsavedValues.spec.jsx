@@ -271,13 +271,13 @@ describe('useUnsavedValues', () => {
             const refusal = Object.assign(new Error('Unknown argument unsavedValues'), {graphQLErrors: [{message: 'Unknown argument'}]});
             useQuery.mockReturnValue({data: undefined, error: refusal});
             mount(<Probe/>);
-            expect(log).not.toHaveBeenCalledWith('The preview could not ask the server about unsaved values', refusal);
-            expect(info).toHaveBeenCalledWith('The preview shows the unsaved values on save only:', 'Unknown argument');
+            expect(log).not.toHaveBeenCalledWith('The preview could not ask the server about unsaved values of the node node-uuid', refusal);
+            expect(info).toHaveBeenCalledWith('The preview shows the unsaved values of the node node-uuid on save only:', 'Unknown argument');
 
             const failure = Object.assign(new Error('Failed to fetch'), {graphQLErrors: [], networkError: new Error('offline')});
             useQuery.mockReturnValue({data: undefined, error: failure});
             mount(<Probe/>);
-            expect(log).toHaveBeenCalledWith('The preview could not ask the server about unsaved values', failure);
+            expect(log).toHaveBeenCalledWith('The preview could not ask the server about unsaved values of the node node-uuid', failure);
         } finally {
             log.mockRestore();
             info.mockRestore();

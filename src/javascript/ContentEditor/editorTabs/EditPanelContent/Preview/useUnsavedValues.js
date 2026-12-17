@@ -67,11 +67,11 @@ const useUnsavedValuesSupport = node => {
 
     useEffect(() => {
         if (isRefused) {
-            console.info('The preview shows the unsaved values on save only:', error.graphQLErrors.map(e => e.message).join('; '));
+            console.info(`The preview shows the unsaved values of the node ${node} on save only:`, error.graphQLErrors.map(e => e.message).join('; '));
         } else if (error) {
-            console.error('The preview could not ask the server about unsaved values', error);
+            console.error(`The preview could not ask the server about unsaved values of the node ${node}`, error);
         }
-    }, [error, isRefused]);
+    }, [error, isRefused, node]);
 
     return known ?? answer;
 };
@@ -145,9 +145,10 @@ export const useUnsavedValues = () => {
         return () => clearTimeout(timeout);
     }, [support, dirty, values, nodeData, lang, i18nContext, sections, form, hasChanges]);
 
+    const isRefused = support === false;
     return {
         isSupported: support === true,
-        isWaiting: support !== false && readForm !== form && hasChanges,
+        isWaiting: !isRefused && hasChanges && readForm !== form,
         unsavedValues: state.unsavedValues,
         isPartial: state.isPartial
     };

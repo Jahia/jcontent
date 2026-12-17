@@ -18,7 +18,7 @@ import {LoaderOverlay} from '~/ContentEditor/DesignSystem/LoaderOverlay';
  *   previewContext       — includes workspace; passed through unchanged to PreviewFetcher
  *   nodeData             — { isPage, path, displayableNode } for IframeViewer zoom
  *   isFullScreen         — controlled externally (Decision #6)
- *   isWaiting            — the caller prepares previewContext, so the preview loads nothing yet
+ *   isWaiting            — the caller prepares previewContext, so the preview shows a loader and loads nothing yet
  *   onFullScreenToggle   — optional; renders fullscreen button when provided
  *   onRefetchReady       — (refetch) => void — wire to caller's refetch bus (Decision #4)
  *   onRefetchInvalidated — () => void (Decision #4)

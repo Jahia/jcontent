@@ -88,12 +88,11 @@ describe('useUnsavedValues with the cache of app-shell', () => {
 
     it('asks the server once for a node, and a new mount of the preview reads the answer', async () => {
         const {operations, client} = createClient({data: {jcr: {__typename: 'JCRQuery', workspace: 'EDIT'}}});
-        const first = await mountOn(client);
-        first.unmount();
+        (await mountOn(client)).unmount();
 
-        const second = mount(<ApolloProvider client={client}><Probe/></ApolloProvider>);
+        const second = await mountOn(client);
         expect(second.find('div').prop('data-supported')).toBe('true');
-        await mountOn(client);
+        second.unmount();
         expect(operations).toEqual(['unsavedValuesSupport']);
     });
 

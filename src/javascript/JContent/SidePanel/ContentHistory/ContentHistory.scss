@@ -6,11 +6,21 @@
 }
 
 .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-small);
+    align-items: center;
     margin-bottom: var(--spacing-medium);
 }
 
 .dropDown {
     width: 200px;
+}
+
+.actions {
+    display: flex;
+    gap: var(--spacing-small);
+    margin-left: auto;
 }
 
 .listContainer {

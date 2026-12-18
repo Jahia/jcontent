@@ -14,8 +14,13 @@ import {
 } from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 import {useSidePanelContext} from '~/JContent/SidePanel';
+import {useResize} from '~/JContent/MainLayout/ResizeObserver';
 import styles from './ContentHistory.scss';
 import {HistoryList} from '~/JContent/SidePanel/ContentHistory/HistoryList';
+import {HistoryActions} from './HistoryActions';
+
+// The filter (200px) and one labelled button fit in this width
+const NARROW_FILTERS_WIDTH = 360;
 
 export const ACTION_CONFIG = {
     // --- Confirmed actions observed in production ---
@@ -42,11 +47,13 @@ export const ACTION_CONFIG = {
 
 export const ContentHistory = () => {
     const {t} = useTranslation('jcontent');
-    const {nodeData} = useSidePanelContext();
+    const {nodeData, lang, mode, isJContent} = useSidePanelContext();
     const uiLanguage = useSelector(state => state.uilang);
     const [page, setPage] = useState(0);
     const [pageSize, setPageSize] = useState(20);
     const [actionFilter, setActionFilter] = useState(null);
+    const {ref: filtersRef, width: filtersWidth} = useResize();
+    const isNarrow = filtersWidth !== 0 && filtersWidth < NARROW_FILTERS_WIDTH;
 
     const {data, loading, error} = useQuery(GetContentHistoryQuery, {
         variables: {
@@ -88,7 +95,7 @@ export const ContentHistory = () => {
 
     return (
         <div className={styles.container} data-sel-role="history-container">
-            <div className={styles.filters} data-sel-role="history-action-filter">
+            <div ref={filtersRef} className={styles.filters} data-sel-role="history-action-filter">
                 <Dropdown
                     value={actionFilter}
                     data={getActionOptions}
@@ -98,6 +105,16 @@ export const ContentHistory = () => {
                         setActionFilter(option.value);
                         setPage(0);
                     }}
+                />
+                <HistoryActions
+                    isNarrow={isNarrow}
+                    path={nodeData?.path}
+                    nodeData={nodeData}
+                    lang={lang}
+                    // Actions of jContent, such as publish, read the language from this prop
+                    language={lang}
+                    mode={mode}
+                    isJContent={Boolean(isJContent)}
                 />
             </div>
 

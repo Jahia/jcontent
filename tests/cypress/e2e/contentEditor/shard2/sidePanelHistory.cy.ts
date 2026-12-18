@@ -486,4 +486,57 @@ describe('Content editor side panel - History tab', () => {
             sidePanel.getByRole('tab-history').should('not.exist');
         });
     });
+
+    // ----------------------------------------------------------------------
+    // Scenario 6: another module adds an action to the filter row
+    // ----------------------------------------------------------------------
+    describe('sidePanelHistoryActions target', () => {
+        const textPath = `${contentPath}/history-test-text`;
+
+        // A page load starts a new registry, so each test registers the action after its visit
+        const registerHistoryAction = () => {
+            cy.window().then(win => {
+                win.eval(`window.jahia.uiExtender.registry.add('action', 'cypressHistoryAction', {
+                    buttonLabel: 'Cypress history action',
+                    targets: ['sidePanelHistoryActions:99'],
+                    dataSelRole: 'cypress-history-action',
+                    onClick: function (context) {
+                        window.cypressHistoryContext = {
+                            path: context.path,
+                            lang: context.lang,
+                            language: context.language,
+                            mode: context.mode,
+                            isJContent: context.isJContent
+                        };
+                    }
+                });`);
+            });
+        };
+
+        const clickHistoryAction = (panel: SidePanel) => {
+            panel.getByRole('history-actions').find('[data-sel-role="cypress-history-action"]').should('be.visible').click();
+            return cy.window().its('cypressHistoryContext');
+        };
+
+        it('should show the action with the context of the jContent side panel', () => {
+            const jcontent = JContent.visit(siteKey, 'en', 'content-folders/contents');
+            registerHistoryAction();
+            jcontent.getTable().getRowByName('history-test-text').contextMenu().select('Preview');
+            const jcontentSidePanel = new SidePanel();
+            jcontentSidePanel.switchToHistoryTab();
+
+            clickHistoryAction(jcontentSidePanel)
+                .should('deep.include', {path: textPath, lang: 'en', language: 'en', isJContent: true});
+        });
+
+        it('should show the action with the context of Content Editor', () => {
+            const jcontent = JContent.visit(siteKey, 'en', 'content-folders/contents');
+            registerHistoryAction();
+            jcontent.editComponentByRowName('history-test-text').switchToAdvancedMode();
+            sidePanel.switchToHistoryTab();
+
+            clickHistoryAction(sidePanel)
+                .should('deep.include', {path: textPath, lang: 'en', language: 'en', mode: 'edit', isJContent: false});
+        });
+    });
 });

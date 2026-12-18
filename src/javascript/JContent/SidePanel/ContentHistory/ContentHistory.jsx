@@ -1,4 +1,4 @@
-import React, {useState, useMemo, useRef, useEffect} from 'react';
+import React, {useState, useMemo} from 'react';
 import {useQuery} from '@apollo/client';
 import {GetContentHistoryQuery} from './ContentHistory.gql-queries';
 import {useSelector} from 'react-redux';
@@ -14,6 +14,7 @@ import {
 } from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 import {useSidePanelContext} from '~/JContent/SidePanel';
+import {useResize} from '~/JContent/MainLayout/ResizeObserver';
 import styles from './ContentHistory.scss';
 import {HistoryList} from '~/JContent/SidePanel/ContentHistory/HistoryList';
 import {HistoryActions} from './HistoryActions';
@@ -51,19 +52,8 @@ export const ContentHistory = () => {
     const [page, setPage] = useState(0);
     const [pageSize, setPageSize] = useState(20);
     const [actionFilter, setActionFilter] = useState(null);
-    const filtersRef = useRef(null);
-    const [isNarrow, setIsNarrow] = useState(false);
-
-    useEffect(() => {
-        const filters = filtersRef.current;
-        if (!filters || typeof ResizeObserver === 'undefined') {
-            return undefined;
-        }
-
-        const observer = new ResizeObserver(([entry]) => setIsNarrow(entry.contentRect.width < NARROW_FILTERS_WIDTH));
-        observer.observe(filters);
-        return () => observer.disconnect();
-    }, []);
+    const {ref: filtersRef, width: filtersWidth} = useResize();
+    const isNarrow = filtersWidth !== 0 && filtersWidth < NARROW_FILTERS_WIDTH;
 
     const {data, loading, error} = useQuery(GetContentHistoryQuery, {
         variables: {

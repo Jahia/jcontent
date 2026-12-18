@@ -23,9 +23,13 @@ describe('ContentHistory', () => {
         globalThis.ResizeObserver = jest.fn(callback => ({
             observe: element => {
                 if (element.dataset.selRole === 'history-action-filter') {
-                    resizeFilterRow = width => act(() => callback([{contentRect: {width}}]));
+                    resizeFilterRow = width => {
+                        Object.defineProperty(element, 'offsetWidth', {configurable: true, value: width});
+                        act(() => callback());
+                    };
                 }
             },
+            unobserve: jest.fn(),
             disconnect
         }));
         useSidePanelContext.mockReturnValue({nodeData, lang: 'fr', mode: 'pages', isJContent: true});
@@ -43,12 +47,14 @@ describe('ContentHistory', () => {
 
     it('shows the actions as icons when the filter row is narrower than 360 px', () => {
         const history = mount(<ContentHistory/>);
+        const isNarrow = () => history.update().find(HistoryActions).prop('isNarrow');
         const isNarrowAt = width => {
             resizeFilterRow(width);
-            history.update();
-            return history.find(HistoryActions).prop('isNarrow');
+            return isNarrow();
         };
 
+        // Before its first measure, the row has a width of 0
+        expect(isNarrow()).toBe(false);
         expect(isNarrowAt(359)).toBe(true);
         expect(isNarrowAt(360)).toBe(false);
     });

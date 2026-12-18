@@ -111,7 +111,7 @@ export const ContentHistory = () => {
                     path={nodeData?.path}
                     nodeData={nodeData}
                     lang={lang}
-                    // jContent actions, such as publish, read the language from this prop
+                    // Actions of jContent, such as publish, read the language from this prop
                     language={lang}
                     mode={mode}
                     isJContent={Boolean(isJContent)}

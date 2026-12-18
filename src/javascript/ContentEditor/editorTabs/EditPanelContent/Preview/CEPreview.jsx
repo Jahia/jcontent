@@ -99,7 +99,7 @@ export const CEPreview = () => {
     return (
         <Preview
             header={header}
-            isWaiting={isWaiting}
+            isLoading={isWaiting}
             nodeData={nodeData}
             previewContext={previewContext}
             fallbackPreviewContext={fallbackPreviewContext}

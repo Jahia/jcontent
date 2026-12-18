@@ -53,13 +53,13 @@ describe('Preview', () => {
     it('loads nothing while the caller prepares the context', () => {
         let cmp;
         act(() => {
-            cmp = mount(<Preview isWaiting previewContext={baseContext}/>);
+            cmp = mount(<Preview isLoading previewContext={baseContext}/>);
         });
         cmp.update();
         expect(cmp.find('[data-testid="fetcher"]').exists()).toBe(false);
         expect(cmp.find('LoaderOverlay').exists()).toBe(true);
 
-        cmp.setProps({isWaiting: false});
+        cmp.setProps({isLoading: false});
         cmp.update();
         expect(cmp.find('[data-testid="fetcher"]').exists()).toBe(true);
         expect(cmp.find('LoaderOverlay').exists()).toBe(false);

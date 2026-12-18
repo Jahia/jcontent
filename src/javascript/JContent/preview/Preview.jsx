@@ -10,7 +10,7 @@ import {LoaderOverlay} from '~/ContentEditor/DesignSystem/LoaderOverlay';
  * Shared Preview shell.
  *
  * Mounts PreviewFetcher with startTransition so the host form/UI gets render
- * priority (Decision #8). The end of a wait of the caller (isWaiting) mounts it
+ * priority (Decision #8). The end of a wait of the caller (isLoading) mounts it
  * outside a transition. Workspace is driven entirely by previewContext.workspace —
  * the caller is responsible for managing workspace state.
  *
@@ -18,7 +18,7 @@ import {LoaderOverlay} from '~/ContentEditor/DesignSystem/LoaderOverlay';
  *   previewContext       — includes workspace; passed through unchanged to PreviewFetcher
  *   nodeData             — { isPage, path, displayableNode } for IframeViewer zoom
  *   isFullScreen         — controlled externally (Decision #6)
- *   isWaiting            — the caller prepares previewContext, so the preview shows a loader and loads nothing yet
+ *   isLoading            — the caller prepares previewContext, so the preview shows a loader and loads nothing yet
  *   onFullScreenToggle   — optional; renders fullscreen button when provided
  *   onRefetchReady       — (refetch) => void — wire to caller's refetch bus (Decision #4)
  *   onRefetchInvalidated — () => void (Decision #4)
@@ -31,7 +31,7 @@ export const Preview = ({
     fallbackPreviewContext = null,
     nodeData = null,
     isFullScreen = false,
-    isWaiting = false,
+    isLoading = false,
     onFullScreenToggle = null,
     onRefetchReady = null,
     onRefetchInvalidated = null,
@@ -75,8 +75,8 @@ export const Preview = ({
                     )}
                 </div>
             )}
-            {isWaiting && <LoaderOverlay/>}
-            {shouldDisplay && !isWaiting && (
+            {isLoading && <LoaderOverlay/>}
+            {shouldDisplay && !isLoading && (
                 <PreviewFetcher
                     key={useFallback ? 'fallback' : 'primary'}
                     isFullScreen={isFullScreen}
@@ -100,7 +100,7 @@ Preview.propTypes = {
     fallbackPreviewContext: PropTypes.object,
     nodeData: PropTypes.object,
     isFullScreen: PropTypes.bool,
-    isWaiting: PropTypes.bool,
+    isLoading: PropTypes.bool,
     onFullScreenToggle: PropTypes.func,
     onRefetchReady: PropTypes.func,
     onRefetchInvalidated: PropTypes.func,

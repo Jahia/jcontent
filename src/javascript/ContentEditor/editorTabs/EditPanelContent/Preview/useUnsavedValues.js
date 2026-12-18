@@ -5,9 +5,11 @@ import {isEqual} from 'lodash';
 import {registry} from '@jahia/ui-extender';
 import {useContentEditorContext, useContentEditorSectionContext} from '~/ContentEditor/contexts';
 import {getChildrenOrder, getDataToMutate} from '~/ContentEditor/utils';
+import {hasLanguageChanges} from '~/ContentEditor/utils/i18nContext.utils';
 import {adaptUpdateRequest} from '~/ContentEditor/ContentEditor/updateNode/adaptUpdateRequest';
 import {Constants} from '~/ContentEditor/ContentEditor.constants';
 import {useUnsavedValuesContext} from '~/JContent/preview/useContentPreview';
+import {isUnsavedValuesRefusal} from '~/JContent/preview/unsavedValues.utils';
 import {UnsavedValuesSupportQuery} from './useUnsavedValues.gql-queries';
 
 const DEBOUNCE_DELAY = 500;
@@ -49,7 +51,7 @@ const useUnsavedValuesSupport = node => {
     });
     // An older server refuses the probe with a GraphQL error, and so does a server that shows no unsaved values of this
     // node, such as a node under /modules. A network error says nothing about the server.
-    const isRefused = Boolean(error?.graphQLErrors?.length);
+    const isRefused = isUnsavedValuesRefusal(error);
     let answer;
     if (error) {
         answer = false;
@@ -122,7 +124,7 @@ export const useUnsavedValues = () => {
     // first render. Until the first read of that form, the values of the hook are not the values of the form.
     const form = `${nodeData.uuid}|${lang}`;
     const [readForm, setReadForm] = useState(null);
-    const hasChanges = dirty || Boolean(i18nContext.shared || i18nContext[lang]);
+    const hasChanges = dirty || hasLanguageChanges(i18nContext, lang);
 
     useEffect(() => {
         if (!support) {

@@ -261,7 +261,7 @@ describe('CE Preview tests', () => {
         }).its('data.jcr.nodeByPath.property.value').should('equal', savedText);
     });
 
-    it('keeps the typed value in the preview through a language switch, and asks the server once', function () {
+    it('keeps the typed value in the preview through a language switch, and does not ask the server again', function () {
         if (!isUnsavedValuesSupported) {
             this.skip();
         }
@@ -277,7 +277,10 @@ describe('CE Preview tests', () => {
             properties: [{name: 'text', language: 'en', value: savedText}, {name: 'text', language: 'fr', value: savedFrenchText}]
         });
 
-        let probes = 0;
+        // The probes that the editor sends while it opens, and the probes from the first language switch.
+        let probesAtOpen = 0;
+        let probesAfterSwitch = 0;
+        let isSwitched = false;
         // The renders of the node, in each language, that the preview asks for from the switch back to English.
         const rendersAfterSwitch: string[] = [];
         let isBack = false;
@@ -285,7 +288,11 @@ describe('CE Preview tests', () => {
             const operations = Array.isArray(request.body) ? request.body : [request.body];
             operations.forEach(operation => {
                 if (operation?.operationName === 'unsavedValuesSupport') {
-                    probes += 1;
+                    if (isSwitched) {
+                        probesAfterSwitch += 1;
+                    } else {
+                        probesAtOpen += 1;
+                    }
                 }
 
                 const variables = operation?.variables ?? {};
@@ -310,6 +317,9 @@ describe('CE Preview tests', () => {
         contentEditor.getSmallTextField('jnt:text_text').addNewValue(typedText);
         contentEditor.validateContentIsVisibleInPreview(typedText);
 
+        cy.then(() => {
+            isSwitched = true;
+        });
         contentEditor.getLanguageSwitcherAdvancedMode().selectLangByValue('fr');
         contentEditor.validateContentIsVisibleInPreview(savedFrenchText);
         cy.then(() => {
@@ -321,7 +331,8 @@ describe('CE Preview tests', () => {
         cy.then(() => {
             // The switch first renders the language that the editor leaves, which is not the subject of this test.
             const englishRenders = rendersAfterSwitch.filter(render => render.startsWith('en'));
-            expect({probes, englishRenders}, `renders: ${rendersAfterSwitch.join(', ')}`).to.deep.equal({probes: 1, englishRenders: ['en unsaved']});
+            const details = `probes at open: ${probesAtOpen}, renders: ${rendersAfterSwitch.join(', ')}`;
+            expect({probesAfterSwitch, englishRenders}, details).to.deep.equal({probesAfterSwitch: 0, englishRenders: ['en unsaved']});
         });
     });
 

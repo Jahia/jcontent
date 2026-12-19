@@ -42,6 +42,16 @@ describe('Manual ordering component', () => {
         expect(cmp.find('DraggableReference').map(ref => ref.props().isLocked)).toEqual([false, true]);
     });
 
+    it('should display children that hold a circular structure', () => {
+        const parent = {name: 'parent'};
+        parent.self = parent;
+        props.field.value[0].parent = parent;
+
+        const cmp = buildFieldCmp();
+
+        expect(cmp.find('DraggableReference').map(ref => ref.props().child.name)).toEqual(['subNode1', 'subNode2']);
+    });
+
     it('should show how many children are hidden from the user', () => {
         props.hiddenChildrenCount = 2;
         const cmp = buildFieldCmp();

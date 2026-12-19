@@ -17,8 +17,10 @@ import {Constants} from '~/ContentEditor/ContentEditor.constants';
 export const ManualOrderingField = ({field, form: {setFieldValue, setFieldTouched}, isReadOnly, hiddenChildrenCount}) => {
     const {t} = useTranslation('jcontent');
     // The drag preview keeps the locked children in place too, so it shows the order that the drop saves
-    const {handleReorder, reorderedItems, reset} = useReorderList(field.value ?? [], (previous, reordered) =>
-        keepLockedChildrenInPlace(previous, reordered, ({item}) => isLockedChild(item)));
+    const {handleReorder, reorderedItems, reset} = useReorderList(field.value ?? [], {
+        getKey: child => child.name,
+        settle: (previous, reordered) => keepLockedChildrenInPlace(previous, reordered, ({item}) => isLockedChild(item))
+    });
 
     if (field.value === undefined) {
         // Field has no children

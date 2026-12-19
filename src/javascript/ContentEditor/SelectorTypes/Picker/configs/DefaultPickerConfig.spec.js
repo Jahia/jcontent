@@ -1,4 +1,3 @@
-import React from 'react';
 import {DefaultPickerConfig} from './DefaultPickerConfig';
 import {useContentEditorContext} from '~/ContentEditor/contexts';
 import {useQuery} from '@apollo/client';
@@ -58,20 +57,21 @@ describe('ContentPicker config', () => {
         });
 
         it('should adapt data when graphql return some data', () => {
+            const node = {
+                uuid: 'this-is-uuid',
+                name: 'cake',
+                displayName: 'a cake',
+                path: 'florent/bestArticles',
+                primaryNodeType: {
+                    displayName: 'article',
+                    icon: 'anUrl'
+                }
+            };
             useQuery.mockImplementation(() => ({
                 loading: false,
                 data: {
                     jcr: {
-                        result: [{
-                            uuid: 'this-is-uuid',
-                            name: 'cake',
-                            displayName: 'a cake',
-                            path: 'florent/bestArticles',
-                            primaryNodeType: {
-                                displayName: 'article',
-                                icon: 'anUrl'
-                            }
-                        }]
+                        result: [node]
                     }
                 }
             }));
@@ -85,7 +85,8 @@ describe('ContentPicker config', () => {
                     name: 'cake',
                     displayName: 'a cake',
                     path: 'florent/bestArticles',
-                    thumbnail: <img src="anUrl.png"/>
+                    thumbnail: undefined,
+                    icon: {node}
                 }]
             });
         });

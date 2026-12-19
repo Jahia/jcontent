@@ -6,6 +6,7 @@ export * from './getButtonRenderer';
 export * from './getCapitalized';
 export * from './getChildrenOrder';
 export * from './getNodeTypeIcon';
+export * from './i18nContext.utils';
 export * from './systemName.utils';
 export * from './useKeydownListener';
 export * from './useSwitchLanguage';

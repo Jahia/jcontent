@@ -44,17 +44,19 @@ const Probe = () => {
     return <div data-supported={String(isSupported)}/>;
 };
 
-// Mounts the probe on a cache that holds the jcr root, with a server that gives the answer to every operation.
-const mountProbe = async answer => {
+// A client on a cache that holds the jcr root, with a server that gives the answer to every operation.
+const createClient = answer => {
     const operations = [];
     const link = new ApolloLink(operation => {
         operations.push(operation.operationName);
-        return Observable.of(answer);
+        return answer instanceof Error ? new Observable(observer => observer.error(answer)) : Observable.of(answer);
     });
     const cache = appShellCache();
     cache.writeQuery({query: EditFormQuery, data: {jcr: {__typename: 'JCRQuery', workspace: 'EDIT'}}});
-    const client = new ApolloClient({cache, link});
+    return {operations, cache, client: new ApolloClient({cache, link})};
+};
 
+const mountOn = async client => {
     const cmp = mount(<ApolloProvider client={client}><Probe/></ApolloProvider>);
     await act(async () => {
         await new Promise(resolve => {
@@ -62,6 +64,12 @@ const mountProbe = async answer => {
         });
     });
     cmp.update();
+    return cmp;
+};
+
+const mountProbe = async answer => {
+    const {operations, cache, client} = createClient(answer);
+    const cmp = await mountOn(client);
     return {operations, cache, isSupported: cmp.find('div').prop('data-supported')};
 };
 
@@ -75,6 +83,64 @@ describe('useUnsavedValues with the cache of app-shell', () => {
             expect(isSupported).toBe('false');
         } finally {
             info.mockRestore();
+        }
+    });
+
+    it('asks the server once for a node, and a new mount of the preview reads the answer', async () => {
+        const {operations, client} = createClient({data: {jcr: {__typename: 'JCRQuery', workspace: 'EDIT'}}});
+        (await mountOn(client)).unmount();
+
+        const second = await mountOn(client);
+        expect(second.find('div').prop('data-supported')).toBe('true');
+        second.unmount();
+        expect(operations).toEqual(['unsavedValuesSupport']);
+    });
+
+    it('asks the server again for another node', async () => {
+        const {operations, client} = createClient({data: {jcr: {__typename: 'JCRQuery', workspace: 'EDIT'}}});
+        (await mountOn(client)).unmount();
+
+        mockNodeData.uuid = 'other-uuid';
+        try {
+            await mountOn(client);
+            expect(operations).toEqual(['unsavedValuesSupport', 'unsavedValuesSupport']);
+        } finally {
+            mockNodeData.uuid = 'node-uuid';
+        }
+    });
+
+    it('asks a refusing server once for a mounted preview, and again in a new mount', async () => {
+        const info = jest.spyOn(console, 'info').mockImplementation(() => {});
+        try {
+            const {operations, client} = createClient({errors: [{message: 'The unsaved values of this query could not open'}]});
+            const first = await mountOn(client);
+            await act(async () => {
+                await client.reFetchObservableQueries();
+            });
+
+            expect(first.find('div').prop('data-supported')).toBe('false');
+            expect(operations).toEqual(['unsavedValuesSupport']);
+            expect(info).toHaveBeenCalledTimes(1);
+
+            first.unmount();
+            await mountOn(client);
+            expect(operations).toEqual(['unsavedValuesSupport', 'unsavedValuesSupport']);
+        } finally {
+            info.mockRestore();
+        }
+    });
+
+    it('asks again after a network error', async () => {
+        const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const {operations, client} = createClient(new Error('Failed to fetch'));
+            (await mountOn(client)).unmount();
+            const second = await mountOn(client);
+
+            expect(second.find('div').prop('data-supported')).toBe('false');
+            expect(operations).toEqual(['unsavedValuesSupport', 'unsavedValuesSupport']);
+        } finally {
+            log.mockRestore();
         }
     });
 

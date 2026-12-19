@@ -1,7 +1,7 @@
 import {useEffect, useRef} from 'react';
 import {useFormikContext} from 'formik';
 import {useContentEditorConfigContext, useContentEditorContext, useContentEditorSectionContext} from '~/ContentEditor/contexts';
-import {getFields} from '~/ContentEditor/utils';
+import {getFields, hasLanguageChanges} from '~/ContentEditor/utils';
 
 export const I18nContextHandler = () => {
     const formik = useFormikContext();
@@ -19,7 +19,7 @@ export const I18nContextHandler = () => {
         const langChanged = previousLangRef.current !== lang;
         previousLangRef.current = lang;
 
-        if (i18nContext.shared || i18nContext[lang]) {
+        if (hasLanguageChanges(i18nContext, lang)) {
             const baseValues = {...formikRef.current.values};
             if (langChanged) {
                 getFields(sections)

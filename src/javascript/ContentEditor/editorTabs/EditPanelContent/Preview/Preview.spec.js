@@ -88,6 +88,14 @@ describe('CE Preview', () => {
         expect(header.find('UpdateOnSaveBadge').exists()).toBe(false);
     });
 
+    it('tells the preview to wait while the hook reads the form', () => {
+        useUnsavedValues.mockReturnValueOnce({isSupported: false, isWaiting: true, unsavedValues: null});
+        expect(shallowWithTheme(<CEPreview/>, {}, dsGenericTheme).find('Preview').prop('isLoading')).toBe(true);
+
+        useUnsavedValues.mockReturnValueOnce({isSupported: true, isWaiting: false, unsavedValues: null});
+        expect(shallowWithTheme(<CEPreview/>, {}, dsGenericTheme).find('Preview').prop('isLoading')).toBe(false);
+    });
+
     it('sends the unsaved values to the fallback render of a content on a page too', () => {
         const unsavedValues = {node: 'test-uuid', properties: [{name: 'text', value: 'typed', language: 'fr'}]};
         buildPreviewContexts.mockReturnValueOnce({

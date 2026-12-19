@@ -4,6 +4,7 @@ import {LoaderOverlay} from '~/ContentEditor/DesignSystem/LoaderOverlay';
 import {PreviewViewers} from './viewers';
 import {NoView} from './viewers/NoView';
 import {useContentPreview} from './useContentPreview';
+import {isUnsavedValuesRefusal} from './unsavedValues.utils';
 
 /**
  * Shared preview data fetcher.
@@ -70,8 +71,7 @@ export const PreviewFetcher = React.memo(({
         lastRender.current = {key: renderKey, data};
     }
 
-    // The server refuses values with a GraphQL error, and a network error says nothing about the values.
-    const isRefused = Boolean(previewContext.unsavedValues && error?.graphQLErrors?.length);
+    const isRefused = Boolean(previewContext.unsavedValues) && isUnsavedValuesRefusal(error);
     const isKept = lastRender.current?.key === renderKey;
     const {data: storedData, loading: storedLoading} = useContentPreview({
         ...previewContext,

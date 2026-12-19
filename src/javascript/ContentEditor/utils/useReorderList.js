@@ -1,6 +1,45 @@
+import React, {useCallback, useRef, useState} from 'react';
 import {useDrag, useDrop} from 'react-dnd';
-import {useCallback, useRef, useState} from 'react';
 import {uniqueId} from 'lodash';
+
+/**
+ * @template T
+ * @typedef {{item: T, index: number, id: string}} DragItem
+ */
+
+/**
+ * Returns a readable name for a React element type.
+ * @param {string | React.JSXElementConstructor<any>} type    React element type
+ * @returns {string}    display or function name
+ */
+function getElementTypeName(type) {
+    if (typeof type === 'string') {
+        return type;
+    }
+
+    const component = /** @type {{displayName?: string, name?: string, render?: {displayName?: string, name?: string}}} */ (/** @type {unknown} */ (type));
+    return component.displayName || component.name || component.render?.displayName || component.render?.name || 'Component';
+}
+
+/**
+ * Serializes reorderable items while replacing React elements with a plain summary
+ * so dev-mode `_owner` fiber links do not cause circular JSON errors.
+ * @param {unknown[]} items    array of items to serialize
+ * @returns {string}    serialized representation of items
+ */
+function serializeItems(items) {
+    return JSON.stringify(items, (_key, value) => {
+        if (React.isValidElement(value)) {
+            return {
+                $$reactElement: getElementTypeName(value.type),
+                key: value.key,
+                props: value.props
+            };
+        }
+
+        return value;
+    });
+}
 
 export function onListIndexReorder(list, dragIndex, hoverIndex) {
     const newList = [...list]; // Create a copy of the original list
@@ -26,15 +65,16 @@ function updateDragItems(items, reorderedItems) {
 /**
  * Custom hook to manage the reordering of a list of items.
  * It initializes the list with drag items and provides functions to handle reordering and resetting the list.
- * @param {array} items    array of items to be reordered
- * @param {function} [settle]    given the drag items before and after a hover reorder, returns the drag items to show
- * @returns {object}    object containing the reordered items, handleReorder function, and reset function
+ * @template T
+ * @param {T[]} items    array of items to be reordered
+ * @param {(previous: DragItem<T>[], reordered: DragItem<T>[]) => DragItem<T>[]} [settle]    given the drag items before and after a hover reorder, returns the drag items to show
+ * @returns {{reorderedItems: DragItem<T>[], handleReorder: (dragIndex: number, hoverIndex: number) => void, reset: () => void}}    object containing the reordered items, handleReorder function, and reset function
  */
 export function useReorderList(items, settle) {
     // Note the use of serialization to detect changes in the items array
     // this is necessary to avoid unnecessary re-renders when the items array is the same, because formik values are not stable
-    const itemsRef = useRef({items, serialized: JSON.stringify(items)});
-    const currentItemsSerialized = JSON.stringify(items);
+    const itemsRef = useRef({items, serialized: serializeItems(items)});
+    const currentItemsSerialized = serializeItems(items);
 
     const [reorderedItems, setReorderedItems] = useState(makeDragItems(items));
     const settleRef = useRef(settle);

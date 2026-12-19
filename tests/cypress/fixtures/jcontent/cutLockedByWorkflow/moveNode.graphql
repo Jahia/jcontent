@@ -1,0 +1,7 @@
+mutation moveNode($pathOrId: String!, $destParentPathOrId: String!) {
+    jcr {
+        mutateNode(pathOrId: $pathOrId) {
+            move(parentPathOrId: $destParentPathOrId)
+        }
+    }
+}

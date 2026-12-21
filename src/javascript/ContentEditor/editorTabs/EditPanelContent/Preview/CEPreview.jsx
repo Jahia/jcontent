@@ -55,7 +55,7 @@ export const CEPreview = () => {
 
     const {primary, fallback} = usePreviewContexts(nodeData || {}, lang, mode);
     const {loading: emptyListLoading, component: emptyListComponent} = useEmptyListComponent(nodeData, mode);
-    const {isSupported: isUnsavedValuesSupported, unsavedValues, isPartial} = useUnsavedValues();
+    const {isSupported: isUnsavedValuesSupported, isWaiting, unsavedValues, isPartial} = useUnsavedValues();
     const [isRefused, setRefused] = useState(false);
     const showsUpdateOnSave = !isUnsavedValuesSupported || isPartial || (isRefused && Boolean(unsavedValues));
     // The preview shows the values that the editor typed, on the node of the form only.
@@ -99,6 +99,7 @@ export const CEPreview = () => {
     return (
         <Preview
             header={header}
+            isLoading={isWaiting}
             nodeData={nodeData}
             previewContext={previewContext}
             fallbackPreviewContext={fallbackPreviewContext}

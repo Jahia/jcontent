@@ -50,6 +50,21 @@ describe('Preview', () => {
         expect(capturedFetcherProps.previewContext.workspace).toBe('edit');
     });
 
+    it('loads nothing while the caller prepares the context', () => {
+        let cmp;
+        act(() => {
+            cmp = mount(<Preview isLoading previewContext={baseContext}/>);
+        });
+        cmp.update();
+        expect(cmp.find('[data-testid="fetcher"]').exists()).toBe(false);
+        expect(cmp.find('LoaderOverlay').exists()).toBe(true);
+
+        cmp.setProps({isLoading: false});
+        cmp.update();
+        expect(cmp.find('[data-testid="fetcher"]').exists()).toBe(true);
+        expect(cmp.find('LoaderOverlay').exists()).toBe(false);
+    });
+
     it('passes the report of a refusal of unsaved values to PreviewFetcher', () => {
         const onUnsavedValuesRefused = jest.fn();
         act(() => {

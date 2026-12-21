@@ -2,14 +2,14 @@ import React from 'react';
 import {mount} from 'enzyme';
 import {act} from 'react-dom/test-utils';
 import {useFormikContext} from 'formik';
-import {useQuery} from '@apollo/client';
+import {useApolloClient, useQuery} from '@apollo/client';
 import {getChildrenOrder, getDataToMutate} from '~/ContentEditor/utils';
 import {readUnsavedValues, useUnsavedValues} from './useUnsavedValues';
 import {useUnsavedValuesContext} from '~/JContent/preview/useContentPreview';
 import {registry} from '@jahia/ui-extender';
 
 jest.mock('formik', () => ({useFormikContext: jest.fn()}));
-jest.mock('@apollo/client', () => ({useQuery: jest.fn()}));
+jest.mock('@apollo/client', () => ({useApolloClient: jest.fn(), useQuery: jest.fn()}));
 jest.mock('@jahia/ui-extender', () => ({registry: {find: jest.fn(() => [])}}));
 jest.mock('~/ContentEditor/utils', () => ({
     getDataToMutate: jest.fn(),
@@ -21,10 +21,10 @@ jest.mock('~/JContent/preview/useContentPreview', () => ({
 }));
 const mockNodeData = {uuid: 'node-uuid', name: 'a%5Bb%5D', primaryNodeType: {name: 'jnt:text'}, properties: [{name: 'jcr:title'}]};
 // The editor keeps these objects between renders, so only the state of the form restarts the delay.
-const mockI18nContext = {};
+const mockEditor = {lang: 'en', i18nContext: {}};
 const mockSections = [];
 jest.mock('~/ContentEditor/contexts', () => ({
-    useContentEditorContext: () => ({nodeData: mockNodeData, lang: 'en', i18nContext: mockI18nContext}),
+    useContentEditorContext: () => ({nodeData: mockNodeData, ...mockEditor}),
     useContentEditorSectionContext: () => ({sections: mockSections})
 }));
 
@@ -34,7 +34,14 @@ const form = {nodeData: mockNodeData, values: {}, i18nContext: {}, sections: [],
 
 const Probe = () => {
     const result = useUnsavedValues();
-    return <div data-supported={String(result.isSupported)} data-partial={String(result.isPartial)} data-values={JSON.stringify(result.unsavedValues)}/>;
+    return (
+        <div
+            data-supported={String(result.isSupported)}
+            data-waiting={String(result.isWaiting)}
+            data-partial={String(result.isPartial)}
+            data-values={JSON.stringify(result.unsavedValues)}
+        />
+    );
 };
 
 const valuesOf = cmp => JSON.parse(cmp.find('div').prop('data-values'));
@@ -102,6 +109,10 @@ describe('readUnsavedValues', () => {
 describe('useUnsavedValues', () => {
     beforeEach(() => {
         jest.useFakeTimers();
+        mockEditor.lang = 'en';
+        mockEditor.i18nContext = {};
+        // Each client keeps the answers of its server, so each test takes a new client.
+        useApolloClient.mockReturnValue({});
         getChildrenOrder.mockReturnValue({shouldModifyChildren: false});
         getDataToMutate.mockImplementation(({formValues}) => ({
             propsToSave: [{...text, value: formValues.text}],
@@ -167,14 +178,89 @@ describe('useUnsavedValues', () => {
         expect(valuesOf(cmp)).toBeNull();
     });
 
+    it('waits for the first read of a form that holds the changes of a language switch', () => {
+        // The form of the new language renders once with the stored values, then takes the changes of the editor.
+        mockEditor.i18nContext = {en: {values: {text: 'typed'}}};
+        useFormikContext.mockReturnValue({dirty: false, values: {text: 'stored'}});
+        const cmp = mount(<Probe/>);
+        expect(cmp.find('div').prop('data-waiting')).toBe('true');
+
+        useFormikContext.mockReturnValue({dirty: true, values: {text: 'typed'}});
+        cmp.setProps({});
+        cmp.update();
+        expect(cmp.find('div').prop('data-waiting')).toBe('true');
+        expect(valuesOf(cmp)).toBeNull();
+
+        wait(cmp);
+        expect(cmp.find('div').prop('data-waiting')).toBe('false');
+        expect(valuesOf(cmp).properties[0].value).toBe('typed');
+    });
+
+    it('waits on a form with changes while the server has not answered', () => {
+        useQuery.mockReturnValue({loading: true, data: undefined});
+        useFormikContext.mockReturnValue({dirty: true, values: {text: 'typed'}});
+        const cmp = mount(<Probe/>);
+        wait(cmp);
+        expect(cmp.find('div').prop('data-waiting')).toBe('true');
+        expect(valuesOf(cmp)).toBeNull();
+    });
+
+    it('waits again when the form changes its language', () => {
+        mockEditor.i18nContext = {en: {values: {text: 'typed'}}, fr: {values: {text: 'saisi'}}};
+        useFormikContext.mockReturnValue({dirty: true, values: {text: 'typed'}});
+        const cmp = mount(<Probe/>);
+        wait(cmp);
+        expect(cmp.find('div').prop('data-waiting')).toBe('false');
+
+        mockEditor.lang = 'fr';
+        useFormikContext.mockReturnValue({dirty: true, values: {text: 'saisi'}});
+        cmp.setProps({});
+        cmp.update();
+        expect(cmp.find('div').prop('data-waiting')).toBe('true');
+
+        wait(cmp);
+        expect(cmp.find('div').prop('data-waiting')).toBe('false');
+        expect(valuesOf(cmp).properties[0].value).toBe('saisi');
+    });
+
+    it('stops waiting when the changes of a language switch equal the stored values', () => {
+        mockEditor.i18nContext = {shared: {values: {}}};
+        useFormikContext.mockReturnValue({dirty: false, values: {text: 'stored'}});
+        const cmp = mount(<Probe/>);
+        expect(cmp.find('div').prop('data-waiting')).toBe('true');
+
+        wait(cmp);
+        expect(cmp.find('div').prop('data-waiting')).toBe('false');
+        expect(valuesOf(cmp)).toBeNull();
+    });
+
+    it('does not wait on a form with no change, or on a server that refuses unsaved values', () => {
+        useFormikContext.mockReturnValue({dirty: false, values: {}});
+        useQuery.mockReturnValue({loading: true, data: undefined});
+        expect(mount(<Probe/>).find('div').prop('data-waiting')).toBe('false');
+
+        const info = jest.spyOn(console, 'info').mockImplementation(() => {});
+        useApolloClient.mockReturnValue({});
+        useQuery.mockReturnValue({data: undefined, error: Object.assign(new Error('refused'), {graphQLErrors: [{message: 'refused'}]})});
+        useFormikContext.mockReturnValue({dirty: true, values: {text: 'typed'}});
+        expect(mount(<Probe/>).find('div').prop('data-waiting')).toBe('false');
+        info.mockRestore();
+    });
+
     it('asks the server about the node of the form, in a request of its own', () => {
         useFormikContext.mockReturnValue({dirty: false, values: {}});
-        mount(<Probe/>);
-        const options = useQuery.mock.calls.at(-1)[1];
+        useQuery.mockClear();
+        useUnsavedValuesContext.mockClear();
+        const cmp = mount(<Probe/>);
+        const options = useQuery.mock.calls[0][1];
         expect(options.variables).toEqual({node: 'node-uuid'});
+        expect(options.skip).toBe(false);
+        // The hook keeps the answer, so a later render asks nothing.
+        cmp.setProps({});
+        expect(useQuery.mock.calls.at(-1)[1].skip).toBe(true);
         expect(useUnsavedValuesContext).toHaveBeenCalledWith('support');
         // The query takes the context that the hook gave this caller, and no literal of the code.
-        expect(options.context).toBe(useUnsavedValuesContext.mock.results.at(-1).value);
+        expect(options.context).toBe(useUnsavedValuesContext.mock.results[0].value);
     });
 
     it('logs a failed probe as an error, and a refusal of the server as information', () => {
@@ -185,13 +271,13 @@ describe('useUnsavedValues', () => {
             const refusal = Object.assign(new Error('Unknown argument unsavedValues'), {graphQLErrors: [{message: 'Unknown argument'}]});
             useQuery.mockReturnValue({data: undefined, error: refusal});
             mount(<Probe/>);
-            expect(log).not.toHaveBeenCalledWith('The preview could not ask the server about unsaved values', refusal);
-            expect(info).toHaveBeenCalledWith('The preview shows the unsaved values on save only:', 'Unknown argument');
+            expect(log).not.toHaveBeenCalledWith('The preview could not ask the server about unsaved values of the node node-uuid', refusal);
+            expect(info).toHaveBeenCalledWith('The preview shows the unsaved values of the node node-uuid on save only:', 'Unknown argument');
 
             const failure = Object.assign(new Error('Failed to fetch'), {graphQLErrors: [], networkError: new Error('offline')});
             useQuery.mockReturnValue({data: undefined, error: failure});
             mount(<Probe/>);
-            expect(log).toHaveBeenCalledWith('The preview could not ask the server about unsaved values', failure);
+            expect(log).toHaveBeenCalledWith('The preview could not ask the server about unsaved values of the node node-uuid', failure);
         } finally {
             log.mockRestore();
             info.mockRestore();

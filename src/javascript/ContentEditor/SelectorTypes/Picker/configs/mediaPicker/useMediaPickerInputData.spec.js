@@ -77,8 +77,32 @@ describe('useMediaPickerInputData', () => {
                 displayName: 'a cake',
                 name: 'cake',
                 path: 'placeholder.jpg',
-                thumbnail: 'placeholder.jpg?t=thumbnail2'
+                thumbnail: 'placeholder.jpg?t=thumbnail2',
+                icon: {mimeType: 'image/jpeg'}
             }]
         });
+    });
+
+    it('should give the mime type of the icon when the media has no thumbnail', () => {
+        setQueryResponseMock({loading: false, data: {
+            jcr: {
+                result: [{
+                    uuid: 'this-is-uuid',
+                    lastModified: {value: 'tomorrow'},
+                    displayName: 'a guide',
+                    name: 'guide.pdf',
+                    path: '/sites/a/files/guide.pdf',
+                    content: {
+                        mimeType: {value: 'application/pdf'},
+                        data: {size: 1024}
+                    }
+                }]
+            }
+        }});
+
+        const [item] = useMediaPickerInputData('this-is-uuid', {lang: 'fr'}).fieldData;
+
+        expect(item.thumbnail).toBeUndefined();
+        expect(item.icon).toEqual({mimeType: 'application/pdf'});
     });
 });

@@ -14,7 +14,7 @@ import {AdvancedModeButton} from './AdvancedModeButton';
 import {ContentTypeChip} from './ContentTypeChip';
 import {EditPanelLanguageSwitcher} from './EditPanelLanguageSwitcher';
 import {HeaderBadges} from './HeaderBadges';
-import {HeaderButtonActions, HeaderThreeDotsActions} from './HeaderActions';
+import {HeaderButtonActions, HeaderThreeDotsActions, useHeaderActions} from './HeaderActions';
 
 const ButtonRenderer = getButtonRenderer({
     defaultButtonProps: {size: 'big'},
@@ -27,6 +27,7 @@ const accentColorButtonProps = {
 
 export const EditPanelCompact = ({title, createAnother}) => {
     const {t} = useTranslation('jcontent');
+    const {buttonActionKeys, menuActionKeys, visibilityProbes} = useHeaderActions();
 
     const tabs = registry.find({target: 'editHeaderTabsActions'});
     const editTab = tabs.find(tab => tab.value === Constants.editPanel.editTab);
@@ -43,7 +44,8 @@ export const EditPanelCompact = ({title, createAnother}) => {
                     <Typography variant="heading">{truncate(title, 40)}</Typography>
                     <div className="flexFluid"/>
                     <AdvancedModeButton/>
-                    <HeaderThreeDotsActions/>
+                    {visibilityProbes}
+                    <HeaderThreeDotsActions actionKeys={menuActionKeys}/>
                 </div>
                 <div className={clsx('flexRow', 'alignCenter')}>
                     <ContentTypeChip/>
@@ -52,7 +54,7 @@ export const EditPanelCompact = ({title, createAnother}) => {
                 </div>
                 <div className={clsx('flexRow', 'alignCenter', styles.languageSwitcherActionButtons)}>
                     <EditPanelLanguageSwitcher/>
-                    <HeaderButtonActions/>
+                    <HeaderButtonActions actionKeys={buttonActionKeys}/>
                 </div>
             </DialogTitle>
             <DialogContent className="flexCol" id="contenteditor-dialog-content" data-sel-role="form-container">

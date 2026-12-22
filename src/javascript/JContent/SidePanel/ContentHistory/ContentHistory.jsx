@@ -100,6 +100,7 @@ export const ContentHistory = () => {
                     value={actionFilter}
                     data={getActionOptions}
                     className={styles.dropDown}
+                    size="small"
                     variant="outlined"
                     onChange={(e, option) => {
                         setActionFilter(option.value);

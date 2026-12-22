@@ -1,9 +1,3 @@
-import HeaderThreeDotsActions from './HeaderThreeDotsActions';
-import HeaderButtonActions from './HeaderButtonActions';
-import {useHeaderActions} from './useHeaderActions';
-
-export {
-    HeaderThreeDotsActions,
-    HeaderButtonActions,
-    useHeaderActions
-};
+export {default as HeaderThreeDotsActions} from './HeaderThreeDotsActions';
+export {default as HeaderButtonActions} from './HeaderButtonActions';
+export {useHeaderActions} from './useHeaderActions';

@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
-import ReactDOM from 'react-dom';
+import {flushSync} from 'react-dom';
+import {createRoot} from 'react-dom/client';
 import PropTypes from 'prop-types';
 import {mount} from 'enzyme';
 import {act} from 'react-dom/test-utils';
@@ -52,7 +53,7 @@ const addAction = (key, priority, component) => {
 };
 
 const setLimit = limit => {
-    global.contextJsParameters.config.jcontent['contentEditorQuickActionsButtons.limit'] = limit;
+    globalThis.contextJsParameters.config.jcontent['contentEditorQuickActionsButtons.limit'] = limit;
 };
 
 const Header = () => {
@@ -73,7 +74,7 @@ const placement = wrapper => {
 describe('useHeaderActions', () => {
     beforeEach(() => {
         registry.clear();
-        global.contextJsParameters = {config: {jcontent: {}}};
+        globalThis.contextJsParameters = {config: {jcontent: {}}};
     });
 
     it('shows no menu when every action past the buttons hides itself', () => {
@@ -152,11 +153,9 @@ describe('useHeaderActions', () => {
         addAction('wip', 0, Shown);
         const container = document.createElement('div');
 
-        // Outside act, React runs the layout effects before render returns, and the passive effects later
-        ReactDOM.render(<Header/>, container);
+        // Before flushSync returns, React applies the updates of the layout effects, and not those of the passive effects
+        flushSync(() => createRoot(container).render(<Header/>));
         expect(container.firstChild.dataset.buttons).toBe('wip');
-
-        ReactDOM.unmountComponentAtNode(container);
     });
 
     it('puts every action in the menu with a negative limit', () => {
@@ -184,21 +183,15 @@ describe('useHeaderActions', () => {
 });
 
 describe('HeaderThreeDotsActions', () => {
-    const {ResizeObserver} = global;
+    const {ResizeObserver} = globalThis;
 
     beforeAll(() => {
         // Jsdom has no ResizeObserver, which the moonstone Menu reads once it opens
-        global.ResizeObserver = class {
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        };
+        globalThis.ResizeObserver = jest.fn(() => ({observe: jest.fn(), unobserve: jest.fn(), disconnect: jest.fn()}));
     });
 
     afterAll(() => {
-        global.ResizeObserver = ResizeObserver;
+        globalThis.ResizeObserver = ResizeObserver;
     });
 
     beforeEach(() => {
@@ -218,10 +211,10 @@ describe('HeaderThreeDotsActions', () => {
     });
 
     it('stays closed when its actions come back after it emptied', () => {
-        let setActionKeys;
+        let setHeldActionKeys;
         const Holder = () => {
-            const [actionKeys, setKeys] = useState(['copyAll']);
-            setActionKeys = setKeys;
+            const [actionKeys, setActionKeys] = useState(['copyAll']);
+            setHeldActionKeys = setActionKeys;
             return <HeaderThreeDotsActions actionKeys={actionKeys}/>;
         };
 
@@ -230,8 +223,8 @@ describe('HeaderThreeDotsActions', () => {
         wrapper.update();
         expect(wrapper.find(Menu).prop('isDisplayed')).toBe(true);
 
-        act(() => setActionKeys([]));
-        act(() => setActionKeys(['copyAll']));
+        act(() => setHeldActionKeys([]));
+        act(() => setHeldActionKeys(['copyAll']));
         wrapper.update();
         expect(wrapper.find(Menu).prop('isDisplayed')).toBe(false);
     });

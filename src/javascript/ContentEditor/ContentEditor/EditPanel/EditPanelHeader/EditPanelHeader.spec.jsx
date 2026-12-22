@@ -33,7 +33,7 @@ Hidden.propTypes = {render: PropTypes.elementType.isRequired};
 describe('EditPanelHeader', () => {
     beforeEach(() => {
         registry.clear();
-        global.contextJsParameters = {config: {jcontent: {'contentEditorQuickActionsButtons.limit': '1'}}};
+        globalThis.contextJsParameters = {config: {jcontent: {'contentEditorQuickActionsButtons.limit': '1'}}};
     });
 
     it.each(['content-editor/header/3dots', 'translate/header/3dots'])('places only the visible actions of %s', target => {

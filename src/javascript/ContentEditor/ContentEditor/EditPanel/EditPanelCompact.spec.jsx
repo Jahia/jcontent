@@ -19,7 +19,7 @@ Hidden.propTypes = {render: PropTypes.elementType.isRequired};
 describe('EditPanelCompact', () => {
     beforeEach(() => {
         registry.clear();
-        global.contextJsParameters = {config: {jcontent: {'contentEditorQuickActionsButtons.limit': '1'}}};
+        globalThis.contextJsParameters = {config: {jcontent: {'contentEditorQuickActionsButtons.limit': '1'}}};
         registry.add('action', 'ceEditTab', {
             targets: ['editHeaderTabsActions:1'],
             value: Constants.editPanel.editTab,

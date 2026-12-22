@@ -4,6 +4,7 @@ import {hasMixin} from '~/JContent/JContent.utils';
 import PropTypes from 'prop-types';
 import React from 'react';
 import {isDefinitelyHidden} from '../utils/nodeVisibilityUtils';
+import {ACTION_PERMISSIONS} from '../actions.constants';
 
 export const DownloadAsZipActionComponent = ({path, paths, node: prefetchedNode, render: Render, loading: Loading, ...others}) => {
     const {language, displayLanguage} = useSelector(state => ({
@@ -25,7 +26,9 @@ export const DownloadAsZipActionComponent = ({path, paths, node: prefetchedNode,
             getDisplayName: true,
             getParent: true,
             getProperties: ['jcr:mixinTypes'],
-            showOnNodeTypes
+            showOnNodeTypes,
+            // The server serves the zip through /cms/export, which requires this permission on the site
+            requiredSitePermission: [ACTION_PERMISSIONS.exportAction]
         }
     );
 

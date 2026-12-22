@@ -63,7 +63,7 @@ public class JCRNodeContentEditorExtensions {
     @GraphQLDescription("Returns edit lock status of the current node object")
     public boolean isLockedAndCannotBeEdited() {
         try {
-            return JCRContentUtils.isLockedAndCannotBeEdited(node.getNode());
+            return ContentEditorUtils.isLockedAndCannotBeEdited(node.getNode());
         } catch (RepositoryException e) {
             throw new DataFetchingException(e);
         }

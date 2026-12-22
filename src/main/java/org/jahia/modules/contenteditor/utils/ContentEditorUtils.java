@@ -26,6 +26,7 @@ package org.jahia.modules.contenteditor.utils;
 import org.apache.commons.lang.StringUtils;
 import org.jahia.api.Constants;
 import org.jahia.modules.graphql.provider.dxm.DataFetchingException;
+import org.jahia.services.content.JCRContentUtils;
 import org.jahia.services.content.JCRNodeWrapper;
 import org.jahia.services.content.JCRSessionFactory;
 import org.jahia.services.content.JCRSessionWrapper;
@@ -53,6 +54,7 @@ import java.util.stream.Stream;
 public class ContentEditorUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(ContentEditorUtils.class);
+    private static final String LOCK_TYPES = "j:lockTypes";
 
     private ContentEditorUtils() {
         // prevent new instance of this class
@@ -212,5 +214,23 @@ public class ContentEditorUtils {
     public static boolean hasComponentPermission(JCRNodeWrapper node) throws RepositoryException {
         JCRSiteNode site = node.getResolveSite();
         return site == null || NodeTypesUtils.checkPermissionForType(node.getPrimaryNodeTypeName(), site);
+    }
+
+    /**
+     * Check whether a lock keeps the current user from editing the node, as
+     * {@link JCRContentUtils#isLockedAndCannotBeEdited(JCRNodeWrapper)} does, except for the user's own lock
+     * while core is still writing it.
+     *
+     * @param node the node to check
+     * @return true if the node is locked by someone other than the current user
+     */
+    public static boolean isLockedAndCannotBeEdited(JCRNodeWrapper node) throws RepositoryException {
+        return JCRContentUtils.isLockedAndCannotBeEdited(node) && !isOwnLockBeingWritten(node, node.getSession().getUser().getName());
+    }
+
+    // Core saves the JCR lock before j:lockTypes, so in between the lock reads as owned by nobody.
+    static boolean isOwnLockBeingWritten(JCRNodeWrapper node, String username) throws RepositoryException {
+        return !node.hasProperty(LOCK_TYPES) && node.hasProperty(Constants.JCR_LOCKOWNER)
+            && username.equals(node.getProperty(Constants.JCR_LOCKOWNER).getString());
     }
 }

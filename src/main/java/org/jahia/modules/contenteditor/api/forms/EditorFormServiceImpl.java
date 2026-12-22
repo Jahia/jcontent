@@ -51,6 +51,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static org.jahia.modules.contenteditor.utils.ContentEditorUtils.hasComponentPermission;
+import static org.jahia.modules.contenteditor.utils.ContentEditorUtils.isLockedAndCannotBeEdited;
 import static org.jahia.modules.contenteditor.utils.ContentEditorUtils.resolveNodeFromPathorUUID;
 
 /**
@@ -298,7 +299,7 @@ public class EditorFormServiceImpl implements EditorFormService {
     }
 
     private static boolean canBeEdited(JCRNodeWrapper existingNode) throws RepositoryException {
-        return existingNode != null && !JCRContentUtils.isLockedAndCannotBeEdited(existingNode) && hasComponentPermission(existingNode);
+        return existingNode != null && !isLockedAndCannotBeEdited(existingNode) && hasComponentPermission(existingNode);
     }
 
     private static Map<String, Object> replaceBySubstitutor(Map<String, Object> selectorOptionsMap) {

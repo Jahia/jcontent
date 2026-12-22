@@ -253,9 +253,13 @@ export const Picker = ({
     };
 
     const onValueMove = (droppedId, direction) => {
-        // Reordering using buttons (move up/down, move to first/last)
-        setFieldValue(field.name, onDirectionalReorder(value, droppedId, direction, field.name));
-        setFieldTouched(field.name, true, false);
+        // Reordering using buttons (move up/down, move to first/last): droppedId indexes fieldData, not the value.
+        // A reference to a deleted node is not in fieldData and cannot be saved, so it is dropped, as on drop and remove
+        const orderedUuids = onDirectionalReorder((fieldData || []).map(({uuid}) => uuid), droppedId, direction, field.name);
+        if (orderedUuids) {
+            setFieldValue(field.name, orderedUuids);
+            setFieldTouched(field.name, true, false);
+        }
     };
 
     const onValueChanged = newValue => {

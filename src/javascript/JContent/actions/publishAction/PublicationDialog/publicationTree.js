@@ -240,12 +240,16 @@ const referrersOf = row => (row.node?.references?.nodes || [])
  * Lists are left out: a page's `main`, a `luxe:section` and the like are storage the editor
  * never named and never sees anywhere else in jContent. Everything else stays, because under
  * /contents every level IS editorial - an agency is not a container, it is a thing.
+ *
+ * A row with no anchor tops its own branch - the page being published, say - so nothing above
+ * it is part of the publication: drawing its site and home page would show them as included.
  */
-const levelsBetween = (row, anchorPath) => (row.contentAncestors || [])
+const levelsBetween = (row, anchorPath) => (anchorPath ? row.contentAncestors || [] : [])
     .filter(ancestor =>
         ancestor.path !== row.nodePath &&
         isInside(row.nodePath, ancestor.path) &&
-        (!anchorPath || (isInside(ancestor.path, anchorPath) && ancestor.path !== anchorPath)) &&
+        isInside(ancestor.path, anchorPath) &&
+        ancestor.path !== anchorPath &&
         !ancestor.isList)
     .sort((a, b) => a.path.length - b.path.length);
 

@@ -20,6 +20,7 @@
         },
         "reference": "(Referenz)",
         "removedFromLive": "(aus Live entfernt)",
+        "previewHint": "Klicken Sie auf den Namen eines Elements, um hier eine Vorschau anzuzeigen.",
         "publishMode": {
             "title": "Veröffentlichung",
             "confirm": "Veröffentlichen",

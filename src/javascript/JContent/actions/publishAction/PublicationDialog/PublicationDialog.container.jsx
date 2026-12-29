@@ -9,6 +9,7 @@ import {
     collectExpandableIds,
     getDefaultSelection,
     getPublishableSelection,
+    hasRowActions,
     summarise
 } from './publicationTree';
 
@@ -20,6 +21,9 @@ const PublicationDialogInner = ({uuids, languages, language, displayLanguage, is
     const [selection, setSelection] = useState(() => new Set());
     const [openIds, setOpenIds] = useState([]);
     const [name, setName] = useState('');
+    // The item shown in the side panel. Local on purpose: jContent's own panel, behind the dialog,
+    // must not open, and the store ignores a side-panel selection while rows are ticked there.
+    const [previewPath, setPreviewPath] = useState(null);
     // A ref, not state: the re-seed effect only reads it, and must not depend on it.
     const isNameEditedRef = useRef(false);
 
@@ -42,6 +46,16 @@ const PublicationDialogInner = ({uuids, languages, language, displayLanguage, is
             setName(freshRows[0].name || freshRows[0].nodeTitle || '');
         }
     }, [items, uuids]);
+
+    // Resolved from the rows on every render, so a refetch that drops the item closes the panel.
+    const previewRow = previewPath ? flat.find(row => row.path === previewPath && hasRowActions(row) && row.node) : null;
+    const previewNode = previewRow ? previewRow.node : null;
+
+    useEffect(() => {
+        if (previewPath && !previewRow && !loading) {
+            setPreviewPath(null);
+        }
+    }, [previewPath, previewRow, loading]);
 
     const publishable = useMemo(() => getPublishableSelection(flat, selection), [flat, selection]);
     const {publish, isPublishing} = usePublishMutation({uuids, languages, allSubTree: isAllSubTree, isUnpublish, onPublished: onClose});
@@ -69,6 +83,17 @@ const PublicationDialogInner = ({uuids, languages, language, displayLanguage, is
         previous => (value === false ? previous.filter(openId => openId !== id) : previous.concat(id))
     );
 
+    const handlePreview = row => {
+        if (hasRowActions(row)) {
+            setPreviewPath(row.path);
+        }
+    };
+
+    const handleExited = () => {
+        setPreviewPath(null);
+        onExited();
+    };
+
     const handlePublish = () => publish({
         itemIds: publishable.map(item => item.id),
         paths: publishable.map(item => item.nodePath),
@@ -85,6 +110,8 @@ const PublicationDialogInner = ({uuids, languages, language, displayLanguage, is
             flat={flat}
             openIds={openIds}
             selection={selection}
+            previewPath={previewNode ? previewPath : null}
+            previewNode={previewNode}
             name={name}
             isUnpublish={isUnpublish}
             summary={summarise(flat, selection, treeOptions)}
@@ -92,13 +119,15 @@ const PublicationDialogInner = ({uuids, languages, language, displayLanguage, is
             onToggleOpen={handleToggleOpen}
             onToggleRow={handleToggleRow}
             onToggleAll={handleToggleAll}
+            onPreview={handlePreview}
+            onPreviewClose={() => setPreviewPath(null)}
             onNameChange={value => {
                 isNameEditedRef.current = true;
                 setName(value);
             }}
             onPublish={handlePublish}
             onClose={onClose}
-            onExited={onExited}
+            onExited={handleExited}
         />
     );
 };

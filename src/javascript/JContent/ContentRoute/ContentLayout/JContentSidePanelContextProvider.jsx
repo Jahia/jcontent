@@ -10,7 +10,7 @@ import {cmCloseSidePanel, cmSetPreviewFullScreen} from '~/JContent/redux/preview
 
 // Inner component — only rendered when sidePanelSelection is set.
 // Calls hooks that require ContentEditorConfigContext.
-const JContentSidePanelData = ({sidePanelSelection, selection, language, jcontentMode, isFullScreen, children}) => {
+const JContentSidePanelData = ({sidePanelSelection, selection, language, jcontentMode, isFullScreen, onClose, children}) => {
     const dispatch = useDispatch();
     const {data} = useEditFormDefinition();
     const siteKey = useSelector(state => state.site);
@@ -38,7 +38,7 @@ const JContentSidePanelData = ({sidePanelSelection, selection, language, jconten
         onFullScreenToggle: () => dispatch(cmSetPreviewFullScreen(!isFullScreen)),
 
         // Close side panel
-        onClose: () => dispatch(cmCloseSidePanel()),
+        onClose: onClose || (() => dispatch(cmCloseSidePanel())),
 
         // Refetch bus wired to JContent's registry
         onRefetchReady: refetch => setRefetcher(refetchTypes.PREVIEW_COMPONENT, {refetch}),
@@ -58,11 +58,12 @@ JContentSidePanelData.propTypes = {
     language: PropTypes.string.isRequired,
     jcontentMode: PropTypes.string.isRequired,
     isFullScreen: PropTypes.bool.isRequired,
+    onClose: PropTypes.func,
     children: PropTypes.node.isRequired
 };
 
 // Outer component — handles the no-selection case without calling form-definition hooks.
-export const JContentSidePanelContextProvider = ({sidePanelSelection, selection, language, jcontentMode, isFullScreen, children}) => {
+export const JContentSidePanelContextProvider = ({sidePanelSelection, selection, language, jcontentMode, isFullScreen, onClose, children}) => {
     const dispatch = useDispatch();
 
     if (!sidePanelSelection) {
@@ -76,7 +77,7 @@ export const JContentSidePanelContextProvider = ({sidePanelSelection, selection,
                 isJContent: true,
                 isFullScreen,
                 onFullScreenToggle: () => dispatch(cmSetPreviewFullScreen(!isFullScreen)),
-                onClose: () => dispatch(cmCloseSidePanel())
+                onClose: onClose || (() => dispatch(cmCloseSidePanel()))
             }}
             >
                 {children}
@@ -99,6 +100,7 @@ export const JContentSidePanelContextProvider = ({sidePanelSelection, selection,
                 language={language}
                 jcontentMode={jcontentMode}
                 isFullScreen={isFullScreen}
+                onClose={onClose}
             >
                 {children}
             </JContentSidePanelData>
@@ -112,5 +114,7 @@ JContentSidePanelContextProvider.propTypes = {
     language: PropTypes.string.isRequired,
     jcontentMode: PropTypes.string.isRequired,
     isFullScreen: PropTypes.bool.isRequired,
+    // Replaces the store's close, for a panel its caller owns.
+    onClose: PropTypes.func,
     children: PropTypes.node.isRequired
 };

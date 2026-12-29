@@ -310,6 +310,22 @@ describe('buildPublicationTree', () => {
             .toEqual(['/sites/s/home/parent/main', '/sites/s/home/parent/a', '/sites/s/home/parent/b']);
     });
 
+    it('draws nothing above the page being published', () => {
+        // The site and its home page are ancestors, not part of the publication.
+        const page = {
+            id: 'p', nodeIdentifier: 'p', nodePath: '/sites/s/home/page', nodeTitle: 'page',
+            publicationStatus: 'NOT_PUBLISHED', publishable: true,
+            publicationRootNodePath: '/sites/s/home/page', publicationRootNodePathIndex: 0,
+            node: {contentAncestors: [
+                {path: '/sites/s', displayName: 'Site', isList: false},
+                {path: '/sites/s/home', displayName: 'Home', isList: false}
+            ]}
+        };
+        const {rows} = buildPublicationTree([page], ['p']);
+
+        expect(rows.map(r => r.nodePath)).toEqual(['/sites/s/home/page']);
+    });
+
     it('marks rows expandable only when they have children', () => {
         const {rows} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
         const leaf = find(rows, 'our business');
@@ -418,6 +434,30 @@ describe('why a row cannot be published', () => {
         expect(blockedReasonOf({...base, workInProgress: true})).toBe('workInProgress');
         expect(blockedReasonOf({...base, nonRootMarkedForDeletion: true})).toBe('markedForDeletion');
         expect(blockedReasonOf(base)).toBeNull();
+    });
+
+    it('draws work in progress core held back as blocked, under its page', () => {
+        // Core drops work in progress before it reaches us; the server adds it back flagged,
+        // rooted at the page it belongs to, so the publisher sees what is being held back.
+        const page = '/sites/s/home/page';
+        const row = (path, extra) => ({
+            id: `en/${path}`, nodeIdentifier: path, nodePath: path, nodeTitle: path.split('/').pop(),
+            publicationStatus: 'NOT_PUBLISHED', publishable: true, allowedToPublishWithoutWorkflow: true,
+            publicationRootNodePath: page, publicationRootNodePathIndex: 0, ...extra
+        });
+        const {rows, flat} = buildPublicationTree([
+            row(page),
+            row(`${page}/main/text`),
+            row(`${page}/main/draft`, {workInProgress: true, publishable: false, allowedToPublishWithoutWorkflow: false})
+        ], [page]);
+        const draft = find(rows, 'draft');
+
+        expect(rows.map(r => r.nodePath)).toEqual([page]);
+        expect(titles(rows[0])).toEqual(['text', 'draft']);
+        expect(draft.blockedReason).toBe('workInProgress');
+        expect(draft.publishable).toBe(false);
+        expect(getDefaultSelection(flat).has(draft.id)).toBe(false);
+        expect(summarise(flat, getDefaultSelection(flat)).blocked).toBe(1);
     });
 
     it('leaves a publishable row with no reason to show', () => {

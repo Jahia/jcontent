@@ -21,6 +21,8 @@ const defaultProps = {
     onToggleOpen: () => {},
     onToggleRow: () => {},
     onToggleAll: () => {},
+    onPreview: () => {},
+    onPreviewClose: () => {},
     onNameChange: () => {},
     onPublish: () => {},
     onClose: () => {},
@@ -97,5 +99,38 @@ describe('PublicationDialog', () => {
             value = next;
         }}).find('Input').prop('onChange')({target: {value: 'release-notes'}});
         expect(value).toBe('release-notes');
+    });
+
+    describe('the preview panel', () => {
+        const panel = wrapper => wrapper.find('ContentSidePanel');
+
+        it('shows a hint, not the panel, while nothing is previewed', () => {
+            const wrapper = render();
+            expect(wrapper.find('[data-sel-role="publication-preview-empty"]')).toHaveLength(1);
+            expect(panel(wrapper)).toHaveLength(0);
+        });
+
+        it('renders the side panel on the previewed node, closed through onPreviewClose', () => {
+            const node = {uuid: 'uuid-1', path: '/sites/luxe/home/about-us', name: 'about-us'};
+            const onPreviewClose = jest.fn();
+            const wrapper = render({previewPath: node.path, previewNode: node, onPreviewClose});
+
+            expect(panel(wrapper)).toHaveLength(1);
+            expect(panel(wrapper).prop('node')).toBe(node);
+            panel(wrapper).prop('onClose')();
+            expect(onPreviewClose).toHaveBeenCalled();
+            expect(wrapper.find('[data-sel-role="publication-preview-empty"]')).toHaveLength(0);
+        });
+
+        it('passes the previewed path and the callback to the table', () => {
+            const onPreview = jest.fn();
+            const table = render({previewPath: '/sites/luxe/home/about-us', previewNode: {}, onPreview}).find('PublicationTable');
+            expect(table.prop('previewPath')).toBe('/sites/luxe/home/about-us');
+            expect(table.prop('onPreview')).toBe(onPreview);
+        });
+
+        it('is not drawn while loading', () => {
+            expect(render({isLoading: true}).find('[data-sel-role="publication-preview"]')).toHaveLength(0);
+        });
     });
 });

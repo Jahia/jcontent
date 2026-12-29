@@ -1,16 +1,47 @@
 .paper.paper {
-    width: 1200px;
-    max-width: calc(100% - 64px);
-    height: calc(100% - 96px);
+    width: calc(100% - 64px);
+    max-width: none;
+    height: calc(100% - 64px);
+    max-height: none;
 }
 
+// The review on the left, the previewed item on the right. Each side scrolls on its own.
 .content {
     display: flex;
+    gap: var(--spacing-large);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.main {
+    display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: var(--spacing-medium);
+    min-width: 600px;
     min-height: 0;
+
     // The table is the only thing that scrolls.
     overflow: hidden;
+}
+
+// ContentSidePanel sizes itself in a flex row; the empty hint takes the same room.
+.preview {
+    display: flex;
+    flex: 0 0 600px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+
+    border-left: 1px solid var(--color-gray_light40);
+}
+
+.previewEmpty {
+    margin: auto;
+    padding: var(--spacing-large);
+
+    color: var(--color-gray_dark);
+    text-align: center;
 }
 
 .field {

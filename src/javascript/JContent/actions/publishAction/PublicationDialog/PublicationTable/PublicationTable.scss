@@ -11,6 +11,28 @@
     border-top: 1px solid var(--color-gray_light40);
 }
 
+.nameLink {
+    min-width: 0;
+    padding: 0;
+
+    font: inherit;
+
+    color: inherit;
+    white-space: nowrap;
+    text-align: left;
+    text-overflow: ellipsis;
+
+    border: 0;
+    background: none;
+    cursor: pointer;
+    overflow: hidden;
+
+    &:hover,
+    &:focus-visible {
+        text-decoration: underline;
+    }
+}
+
 .referenceMarker {
     margin-left: var(--spacing-nano);
 
@@ -19,9 +41,9 @@
 
 .blockedReason {
     display: flex;
-    min-width: 0;
     gap: var(--spacing-nano);
     align-items: center;
+    min-width: 0;
 
     color: var(--color-warning_dark);
 }

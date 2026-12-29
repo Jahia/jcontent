@@ -20,6 +20,7 @@
         },
         "reference": "(reference)",
         "removedFromLive": "(removed from live)",
+        "previewHint": "Click the name of an item to preview it here.",
         "publishMode": {
             "title": "Publication",
             "confirm": "Publish",

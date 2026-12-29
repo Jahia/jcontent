@@ -28,22 +28,41 @@ const selectionStateOf = (row, selection) => {
     };
 };
 
-const defaultGetToggleRowSelectedProps = (props, {instance, row}) => {
-    const {ids, isChecked, isPartial} = selectionStateOf(row, instance.selection);
+/**
+ * What a row's checkbox draws.
+ *
+ * A row with a blocked reason will not go live whatever its children do, so a tick on it - or a
+ * dash - would say the opposite of the reason column next to it. Its children keep their own
+ * checkboxes. Structural rows carry no reason and stay tri-state over their subtree.
+ *
+ * @param {object} row a react-table row
+ * @param {Set} selection the ids currently ticked
+ * @returns {{checked: boolean, indeterminate: boolean, disabled: boolean}} the checkbox state
+ */
+export const rowCheckboxState = (row, selection) => {
+    if (row.original.blockedReason) {
+        return {checked: false, indeterminate: false, disabled: true};
+    }
+
+    const {ids, isChecked, isPartial} = selectionStateOf(row, selection);
     // Locked means "the publisher asked to publish this node", so it goes live either way.
     // UX only: the server recomputes the set regardless of what the client sends.
     const isLocked = Boolean(row.original.isLockedRow);
 
-    return [
-        props,
-        {
-            checked: isLocked || isChecked,
-            indeterminate: !isLocked && isPartial,
-            disabled: isLocked || ids.length === 0,
-            onChange: () => instance.toggleRowSelected(row)
-        }
-    ];
+    return {
+        checked: isLocked || isChecked,
+        indeterminate: !isLocked && isPartial,
+        disabled: isLocked || ids.length === 0
+    };
 };
+
+const defaultGetToggleRowSelectedProps = (props, {instance, row}) => [
+    props,
+    {
+        ...rowCheckboxState(row, instance.selection),
+        onChange: () => instance.toggleRowSelected(row)
+    }
+];
 
 const defaultGetToggleAllRowsSelectedProps = (props, {instance}) => {
     const {selectableIds, selection} = instance;
@@ -68,7 +87,7 @@ function useInstance(instance) {
     const selectableIds = flat.filter(item => item.publishable).map(item => item.id);
 
     const toggleRowSelected = row => {
-        if (row.original.isLockedRow) {
+        if (row.original.isLockedRow || row.original.blockedReason) {
             return;
         }
 

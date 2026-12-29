@@ -20,6 +20,7 @@
         },
         "reference": "(référence)",
         "removedFromLive": "(retiré du live)",
+        "previewHint": "Cliquez sur le nom d'un élément pour le prévisualiser ici.",
         "publishMode": {
             "title": "Publication",
             "confirm": "Publier",

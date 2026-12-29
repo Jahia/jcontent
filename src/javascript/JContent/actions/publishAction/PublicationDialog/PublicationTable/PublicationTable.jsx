@@ -80,10 +80,10 @@ const modifiedBy = {
 // against the same NodeFields shape this dialog queries. The name column keeps that descriptor
 // but swaps the cell, so a row pulled in by a reference can say so. The fixed columns are
 // narrower than in the content table: the dialog is narrower too, and the name is what a
-// publisher reads first.
+// publisher reads first. The status marker leads the row, as in the content table.
 const columns = [
-    selectionColumn,
     publicationStatus,
+    selectionColumn,
     {...name, Cell: CellPublicationName},
     {...status, width: '120px'},
     blockedReason,
@@ -93,7 +93,7 @@ const columns = [
     rowActions
 ].map(column => ({...column, sortable: false}));
 
-export const PublicationTable = ({rows, flat, openIds, selection, onToggleOpen, onToggleRow, onToggleAll}) => {
+export const PublicationTable = ({rows, flat, openIds, selection, previewPath, onToggleOpen, onToggleRow, onToggleAll, onPreview}) => {
     const {
         getTableProps,
         getTableBodyProps,
@@ -108,6 +108,8 @@ export const PublicationTable = ({rows, flat, openIds, selection, onToggleOpen, 
             selection,
             onToggleRow,
             onToggleAll,
+            // Read by CellPublicationName, which turns a previewable name into a button.
+            onPreview,
             getRowId: row => row.id,
             isExpanded: row => openIds.indexOf(row.id) > -1,
             onExpand: (id, value) => onToggleOpen(id, value)
@@ -131,6 +133,7 @@ export const PublicationTable = ({rows, flat, openIds, selection, onToggleOpen, 
                             <TableRow key={row.original.id}
                                       data-cm-role="table-content-list-row"
                                       className={clsx(css.tableRow)}
+                                      isHighlighted={Boolean(previewPath) && row.original.path === previewPath && !row.original.isSynthetic}
                                       {...row.getRowProps()}
                             >
                                 {row.cells.map(cell => (
@@ -150,7 +153,9 @@ PublicationTable.propTypes = {
     flat: PropTypes.array.isRequired,
     openIds: PropTypes.array.isRequired,
     selection: PropTypes.instanceOf(Set).isRequired,
+    previewPath: PropTypes.string,
     onToggleOpen: PropTypes.func.isRequired,
     onToggleRow: PropTypes.func.isRequired,
-    onToggleAll: PropTypes.func.isRequired
+    onToggleAll: PropTypes.func.isRequired,
+    onPreview: PropTypes.func
 };

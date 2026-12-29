@@ -7,6 +7,7 @@ import {NodeIcon} from '~/utils';
 import contentTableClasses from '~/JContent/ContentRoute/ContentLayout/ContentTable/reactTable/components/cells/Cells.scss';
 import clsx from 'clsx';
 import styles from './PublicationTable.scss';
+import {hasRowActions} from '../publicationTree';
 
 /**
  * `CellName` with one addition: a row core pulled in because something points at it says so.
@@ -17,10 +18,14 @@ import styles from './PublicationTable.scss';
  *
  * The same cell carries the other thing a row can be: on its way out of live. Both are said
  * here rather than in a column of their own, next to the name they qualify.
+ *
+ * A name that can be previewed is a button: it shows the item in the dialog's side panel.
  */
-export const CellPublicationName = ({value, cell, column, row}) => {
+export const CellPublicationName = ({value, cell, column, row, onPreview}) => {
     const {t} = useTranslation('jcontent');
     const node = row.original;
+    // A synthesized row, or one with nothing to render, keeps a plain name.
+    const isPreviewable = Boolean(onPreview) && hasRowActions(node);
 
     return (
         <TableBodyCell key={row.id + column.id}
@@ -42,7 +47,19 @@ export const CellPublicationName = ({value, cell, column, row}) => {
                        cell={cell}
                        data-cm-role={`table-content-list-cell-${column.id}`}
         >
-            {value}
+            {isPreviewable ? (
+                <button type="button"
+                        className={styles.nameLink}
+                        data-sel-role="publication-show-preview"
+                        onClick={event => {
+                            // Not a click on the row: it must not toggle the selection or the expansion.
+                            event.stopPropagation();
+                            onPreview(node);
+                        }}
+                >
+                    {value}
+                </button>
+            ) : value}
             {node.isReference && (
                 <Typography isItalic
                             component="span"
@@ -69,5 +86,7 @@ CellPublicationName.propTypes = {
     value: PropTypes.string,
     cell: PropTypes.object,
     column: PropTypes.object,
-    row: PropTypes.object
+    row: PropTypes.object,
+    // From the table instance; absent, every name is plain text.
+    onPreview: PropTypes.func
 };

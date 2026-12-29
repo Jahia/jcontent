@@ -431,6 +431,7 @@ describe('why a row cannot be published', () => {
         const base = publicationInfosFixture[0];
 
         expect(blockedReasonOf({...base, locked: true})).toBe('locked');
+        expect(blockedReasonOf({...base, publicationStatus: 'MANDATORY_LANGUAGE_VALID'})).toBe('mandatoryLanguage');
         expect(blockedReasonOf({...base, workInProgress: true})).toBe('workInProgress');
         expect(blockedReasonOf({...base, nonRootMarkedForDeletion: true})).toBe('markedForDeletion');
         expect(blockedReasonOf(base)).toBeNull();

@@ -48,8 +48,8 @@ import java.util.stream.Collectors;
  * implementation of it. The one call below is the same one the Content Editor's own
  * publication path makes, with the same arguments; everything about what is publishable,
  * which references come along and how items group stays in the service. The one addition is
- * the work-in-progress content the service skips silently, reported as rows that can never be
- * published (see {@link HeldBackWorkInProgress}).
+ * the content the service skips silently - work in progress, locked by a workflow, missing a
+ * mandatory language - reported as rows that can never be published (see {@link HeldBackContent}).
  */
 @GraphQLName("JContentPublication")
 @GraphQLDescription("What a publication would cover, as the publication service computes it")
@@ -110,7 +110,7 @@ public class GqlJContentPublication {
     @GraphQLField
     @GraphQLName("infos")
     @GraphQLNonNull
-    @GraphQLDescription("The items a publication of the given roots would cover, already filtered and ordered by the publication service, followed by the work-in-progress nodes in scope that the service leaves out (workInProgress true, never publishable). The list is flat: group it with workflowGroup or publicationRootNodeIdentifier")
+    @GraphQLDescription("The items a publication of the given roots would cover, already filtered and ordered by the publication service, followed by the nodes in scope that the service leaves out, never publishable: work in progress (workInProgress true), locked by a workflow (locked true) or missing a mandatory language (MANDATORY_LANGUAGE_VALID). The list is flat: group it with workflowGroup or publicationRootNodeIdentifier")
     public List<GqlJContentPublicationItem> getInfos(
         @GraphQLName("uuids") @GraphQLNonNull @GraphQLDescription("UUIDs of the nodes the user acted on") Collection<String> uuids,
         @GraphQLName("languages") @GraphQLDescription("Languages to publish; defaults to the session language") Collection<String> languages,
@@ -129,8 +129,8 @@ public class GqlJContentPublication {
             );
 
             List<ComplexPublicationService.FullPublicationInfo> rows = infos == null ? new ArrayList<>() : new ArrayList<>(infos);
-            // The service drops work in progress without a trace; these rows say what is held back.
-            rows.addAll(HeldBackWorkInProgress.find(uuids, languagesToUse, wholeSubTree, rows, publicationService, session));
+            // The service drops some content without a trace; these rows say what is held back.
+            rows.addAll(HeldBackContent.find(uuids, languagesToUse, wholeSubTree, rows, publicationService, session));
 
             return rows.stream()
                 .map(info -> new GqlJContentPublicationItem(info, session))

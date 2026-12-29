@@ -2,17 +2,18 @@ package org.jahia.modules.contenteditor.graphql.api.publication;
 
 import org.jahia.api.Constants;
 import org.jahia.services.content.ComplexPublicationService;
+import org.jahia.services.content.PublicationInfo;
 import org.jahia.services.content.nodetypes.ExtendedNodeType;
 
 import java.util.Collection;
 import java.util.Collections;
 
 /**
- * A work-in-progress node the publication service left out of a review, shaped like one of its
- * own items so it renders as an ordinary row. It is never publishable: the publish mutation
+ * A node the publication service left out of a review, shaped like one of its own items so it
+ * renders as an ordinary row. Its flags and its status say why it was left out. It is never publishable: the publish mutation
  * recomputes its set from the publication service, which does not contain it.
  */
-final class WorkInProgressPublicationInfo implements ComplexPublicationService.FullPublicationInfo {
+final class HeldBackPublicationInfo implements ComplexPublicationService.FullPublicationInfo {
 
     private final String nodeIdentifier;
     private final String nodePath;
@@ -20,6 +21,8 @@ final class WorkInProgressPublicationInfo implements ComplexPublicationService.F
     private final ExtendedNodeType nodeType;
     private final String language;
     private final int publicationStatus;
+    private final boolean locked;
+    private final boolean workInProgress;
     private final String publicationRootNodeIdentifier;
     private final String publicationRootNodePath;
     private final int publicationRootNodePathIndex;
@@ -27,8 +30,8 @@ final class WorkInProgressPublicationInfo implements ComplexPublicationService.F
     private final String workflowTitle;
 
     @SuppressWarnings("squid:S00107")
-    WorkInProgressPublicationInfo(String nodeIdentifier, String nodePath, String nodeTitle, ExtendedNodeType nodeType,
-                                  String language, int publicationStatus,
+    HeldBackPublicationInfo(String nodeIdentifier, String nodePath, String nodeTitle, ExtendedNodeType nodeType,
+                                  String language, int publicationStatus, boolean locked, boolean workInProgress,
                                   String publicationRootNodeIdentifier, String publicationRootNodePath, int publicationRootNodePathIndex,
                                   String workflowGroup, String workflowTitle) {
         this.nodeIdentifier = nodeIdentifier;
@@ -37,6 +40,8 @@ final class WorkInProgressPublicationInfo implements ComplexPublicationService.F
         this.nodeType = nodeType;
         this.language = language;
         this.publicationStatus = publicationStatus;
+        this.locked = locked;
+        this.workInProgress = workInProgress;
         this.publicationRootNodeIdentifier = publicationRootNodeIdentifier;
         this.publicationRootNodePath = publicationRootNodePath;
         this.publicationRootNodePathIndex = publicationRootNodePathIndex;
@@ -59,6 +64,18 @@ final class WorkInProgressPublicationInfo implements ComplexPublicationService.F
         }
 
         return Constants.WORKINPROGRESS_STATUS_LANG.equals(status) && languages != null && languages.contains(language);
+    }
+
+    /**
+     * Whether the publication service drops a node in this state from a review.
+     *
+     * @param status its {@link PublicationInfo} status in the language being published
+     * @param locked whether a running workflow holds it
+     * @param workInProgress whether it is work in progress in that language
+     * @return true when nothing in the review would mention it
+     */
+    static boolean isHeldBack(int status, boolean locked, boolean workInProgress) {
+        return locked || workInProgress || status == PublicationInfo.MANDATORY_LANGUAGE_VALID;
     }
 
     @Override
@@ -103,12 +120,12 @@ final class WorkInProgressPublicationInfo implements ComplexPublicationService.F
 
     @Override
     public boolean isLocked() {
-        return false;
+        return locked;
     }
 
     @Override
     public boolean isWorkInProgress() {
-        return true;
+        return workInProgress;
     }
 
     @Override

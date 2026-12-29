@@ -104,10 +104,9 @@ const nodeFallback = ({path, displayName, nodeType}) => ({
 /*
  * Why core will not publish a row that is nevertheless in the list.
  *
- * Core drops most unpublishable items before they reach us: work in progress, children of a
- * work-in-progress node, locked rows and MANDATORY_LANGUAGE_VALID all fail
- * FullPublicationInfoImpl.isPublishable() and are skipped by addItem, with no flag to get them
- * back. Two get through, and they are the two worth explaining:
+ * Core drops most unpublishable items without a word: work in progress, locked rows and
+ * MANDATORY_LANGUAGE_VALID (fine in this language, missing another mandatory one). The server
+ * adds those back as held-back rows. Two more get through core's own filter:
  *
  *   - MANDATORY_LANGUAGE_UNPUBLISHABLE is re-admitted by an explicit OR branch in addItem,
  *     already flagged unpublishable.
@@ -115,10 +114,9 @@ const nodeFallback = ({path, displayName, nodeType}) => ({
  *     screen refused it on the client - its own isPublishable() adds `status != CONFLICT` where
  *     the server's does not - and so do we. Publishing a node whose name is already taken in
  *     live fails at job time with nothing said on screen.
- *
- * Locked and work-in-progress are checked anyway: the item carries both flags, and a row that
- * got in for another reason can still be either.
  */
+const MISSING_LANGUAGE_STATUSES = ['MANDATORY_LANGUAGE_UNPUBLISHABLE', 'MANDATORY_LANGUAGE_VALID'];
+
 const BLOCKED_REASONS = [
     ['conflict', item => item.publicationStatus === 'CONFLICT'],
     // Core returns DELETED rows and then drops them from its own payload
@@ -127,7 +125,7 @@ const BLOCKED_REASONS = [
     // removing a node in default and recreating it at the same path yields two rows, DELETED
     // for what is still in live and NOT_PUBLISHED for the new node.
     ['deleted', item => item.publicationStatus === 'DELETED'],
-    ['mandatoryLanguage', item => item.publicationStatus === 'MANDATORY_LANGUAGE_UNPUBLISHABLE'],
+    ['mandatoryLanguage', item => MISSING_LANGUAGE_STATUSES.includes(item.publicationStatus)],
     ['locked', item => item.locked],
     ['workInProgress', item => item.workInProgress],
     ['markedForDeletion', item => item.nonRootMarkedForDeletion]

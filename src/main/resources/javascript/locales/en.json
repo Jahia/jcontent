@@ -16,7 +16,8 @@
             "mandatoryLanguage": "A mandatory language is missing",
             "locked": "Locked by a running workflow",
             "workInProgress": "Work in progress",
-            "markedForDeletion": "Marked for deletion with its parent"
+            "markedForDeletion": "Marked for deletion with its parent",
+            "parentNotInLive": "Its parent cannot be published"
         },
         "reference": "(reference)",
         "removedFromLive": "(removed from live)",

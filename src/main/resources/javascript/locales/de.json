@@ -16,7 +16,8 @@
             "mandatoryLanguage": "Eine Pflichtsprache fehlt",
             "locked": "Durch einen laufenden Workflow gesperrt",
             "workInProgress": "In Bearbeitung",
-            "markedForDeletion": "Mit dem übergeordneten Element zur Löschung markiert"
+            "markedForDeletion": "Mit dem übergeordneten Element zur Löschung markiert",
+            "parentNotInLive": "Das übergeordnete Element kann nicht veröffentlicht werden"
         },
         "reference": "(Referenz)",
         "removedFromLive": "(aus Live entfernt)",

@@ -461,6 +461,51 @@ describe('why a row cannot be published', () => {
         expect(summarise(flat, getDefaultSelection(flat)).blocked).toBe(1);
     });
 
+    describe('under a blocked parent', () => {
+        const parent = '/sites/s/home/page';
+        const row = (path, existsInLive, extra) => ({
+            id: `en/${path}`, nodeIdentifier: path, nodePath: path, nodeTitle: path.split('/').pop(),
+            publicationStatus: 'NOT_PUBLISHED', publishable: true, allowedToPublishWithoutWorkflow: true,
+            publicationRootNodePath: parent, publicationRootNodePathIndex: 0,
+            node: {aggregatedPublicationInfo: {publicationStatus: 'NOT_PUBLISHED', existsInLive}}, ...extra
+        });
+        const blockedParent = existsInLive => row(parent, existsInLive, {publicationStatus: 'MANDATORY_LANGUAGE_VALID', publishable: false});
+        const reasons = items => Object.fromEntries(buildPublicationTree(items, []).flat.map(r => [r.nodeTitle, r.blockedReason]));
+
+        it('blocks every level when the parent was never published', () => {
+            const items = [blockedParent(false), row(`${parent}/main`, false), row(`${parent}/main/text`, false)];
+            const {flat} = buildPublicationTree(items, []);
+
+            expect(reasons(items)).toEqual({page: 'mandatoryLanguage', main: 'parentNotInLive', text: 'parentNotInLive'});
+            expect(getDefaultSelection(flat).size).toBe(0);
+            expect(getPublishableSelection(flat, new Set(flat.map(r => r.id)))).toEqual([]);
+        });
+
+        it('leaves them selectable when the parent is already in live', () => {
+            const items = [blockedParent(true), row(`${parent}/main/text`, false)];
+
+            expect(reasons(items)).toEqual({page: 'mandatoryLanguage', text: null});
+        });
+
+        it('leaves them selectable when the parent is new but publishable', () => {
+            const items = [row(parent, false), row(`${parent}/main/text`, false)];
+
+            expect(reasons(items)).toEqual({page: null, text: null});
+        });
+
+        it('keeps the own reason of a child', () => {
+            const items = [blockedParent(false), row(`${parent}/draft`, false, {workInProgress: true, publishable: false})];
+
+            expect(reasons(items).draft).toBe('workInProgress');
+        });
+
+        it('spares siblings and content stored elsewhere', () => {
+            const items = [blockedParent(false), row(`${parent}-2`, false), row('/sites/s/contents/shared', false)];
+
+            expect(reasons(items)).toEqual({page: 'mandatoryLanguage', 'page-2': null, shared: null});
+        });
+    });
+
     it('leaves a publishable row with no reason to show', () => {
         const {flat} = buildPublicationTree(publicationInfosFixture, [ROOT_PAGE_UUID]);
         flat.filter(i => i.publishable).forEach(i => expect(i.blockedReason).toBeNull());

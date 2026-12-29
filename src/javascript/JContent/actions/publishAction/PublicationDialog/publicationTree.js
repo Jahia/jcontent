@@ -143,6 +143,27 @@ export const blockedReasonOf = item => {
 };
 
 /**
+ * Blocks what sits under an item that is blocked and has never been in live: published on its
+ * own, it would have no parent there. Under an item that is already in live nothing changes -
+ * only that item's update is held back. A row keeps its own reason when it has one, because that
+ * is the one the publisher can act on.
+ *
+ * This follows the content path, not the drawn tree: a reference hangs under the item calling it
+ * but lives elsewhere, so it can go live without it.
+ */
+const blockUnderMissingParents = rows => {
+    const missingPaths = rows
+        .filter(row => row.blockedReason && row.aggregatedPublicationInfo.existsInLive === false)
+        .map(row => row.nodePath);
+
+    return rows.map(row => (
+        !row.blockedReason && missingPaths.some(path => path !== row.nodePath && isInside(row.nodePath, path)) ?
+            {...row, blockedReason: 'parentNotInLive', publishable: false} :
+            row
+    ));
+};
+
+/**
  * Flattens one item into a react-table row.
  *
  * Fallback first, node second, item last: the node wins where it has a value, but any field it
@@ -273,7 +294,7 @@ export const buildPublicationTree = (items, requestedUuids, {isUnpublish = false
     // wrongly freeze content the publisher never chose — a referenced realtor, say — and leave
     // them unable to drop it.
     const locked = new Set(requestedUuids || []);
-    const flat = (items || []).map(item => toRow(item, isUnpublish)).map(row => ({
+    const flat = blockUnderMissingParents((items || []).map(item => toRow(item, isUnpublish))).map(row => ({
         ...row,
         isLockedRow: Boolean(row.nodeIdentifier && locked.has(row.nodeIdentifier))
     }));

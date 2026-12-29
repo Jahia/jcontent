@@ -16,7 +16,8 @@
             "mandatoryLanguage": "Une langue obligatoire est manquante",
             "locked": "Verrouillé par un workflow en cours",
             "workInProgress": "Travail en cours",
-            "markedForDeletion": "Marqué pour suppression avec son parent"
+            "markedForDeletion": "Marqué pour suppression avec son parent",
+            "parentNotInLive": "Son parent ne peut pas être publié"
         },
         "reference": "(référence)",
         "removedFromLive": "(retiré du live)",

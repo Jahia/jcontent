@@ -47,7 +47,9 @@ import java.util.stream.Collectors;
  * This is a presentation of what the publication service already computes, not a second
  * implementation of it. The one call below is the same one the Content Editor's own
  * publication path makes, with the same arguments; everything about what is publishable,
- * which references come along and how items group stays in the service.
+ * which references come along and how items group stays in the service. The one addition is
+ * the work-in-progress content the service skips silently, reported as rows that can never be
+ * published (see {@link HeldBackWorkInProgress}).
  */
 @GraphQLName("JContentPublication")
 @GraphQLDescription("What a publication would cover, as the publication service computes it")
@@ -108,7 +110,7 @@ public class GqlJContentPublication {
     @GraphQLField
     @GraphQLName("infos")
     @GraphQLNonNull
-    @GraphQLDescription("The items a publication of the given roots would cover, already filtered and ordered by the publication service. The list is flat: group it with workflowGroup or publicationRootNodeIdentifier")
+    @GraphQLDescription("The items a publication of the given roots would cover, already filtered and ordered by the publication service, followed by the work-in-progress nodes in scope that the service leaves out (workInProgress true, never publishable). The list is flat: group it with workflowGroup or publicationRootNodeIdentifier")
     public List<GqlJContentPublicationItem> getInfos(
         @GraphQLName("uuids") @GraphQLNonNull @GraphQLDescription("UUIDs of the nodes the user acted on") Collection<String> uuids,
         @GraphQLName("languages") @GraphQLDescription("Languages to publish; defaults to the session language") Collection<String> languages,
@@ -117,18 +119,20 @@ public class GqlJContentPublication {
         try {
             JCRSessionWrapper session = jcrSessionFactory.getCurrentUserSession();
 
+            Collection<String> languagesToUse = languagesOrSessionLanguage(languages, session);
+            boolean wholeSubTree = allSubTree != null && allSubTree;
             Collection<ComplexPublicationService.FullPublicationInfo> infos = publicationService.getFullPublicationInfos(
                 uuids,
-                languagesOrSessionLanguage(languages, session),
-                allSubTree != null && allSubTree,
+                languagesToUse,
+                wholeSubTree,
                 session
             );
 
-            if (infos == null) {
-                return new ArrayList<>();
-            }
+            List<ComplexPublicationService.FullPublicationInfo> rows = infos == null ? new ArrayList<>() : new ArrayList<>(infos);
+            // The service drops work in progress without a trace; these rows say what is held back.
+            rows.addAll(HeldBackWorkInProgress.find(uuids, languagesToUse, wholeSubTree, rows, publicationService, session));
 
-            return infos.stream()
+            return rows.stream()
                 .map(info -> new GqlJContentPublicationItem(info, session))
                 .collect(Collectors.toList());
         } catch (RepositoryException e) {

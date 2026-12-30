@@ -542,3 +542,8 @@
  - label (string)
  - secret (string,text[password]) indexed=no
  - multiSecret (string,text[password]) multiple indexed=no
+
+// jcontent#3128: a multiple number field with two ranges.
+[cent:twoRangesMultiple] > jnt:content, jmix:basicContent, jmix:editorialContent
+ - label (string)
+ - twoRanges (long) multiple < '[-4,0]', '[-53,-5]'

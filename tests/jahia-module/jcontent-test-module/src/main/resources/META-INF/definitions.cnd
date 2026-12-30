@@ -542,3 +542,7 @@
  - label (string)
  - secret (string,text[password]) indexed=no
  - multiSecret (string,text[password]) multiple indexed=no
+
+// jcontent#3125: a multiple number field whose range does not contain 0.
+[cent:oneRangeMultiple] > jnt:content, jmix:basicContent, jmix:editorialContent
+ - oneRange (long) multiple < '[10,100]'

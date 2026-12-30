@@ -542,3 +542,12 @@
  - label (string)
  - secret (string,text[password]) indexed=no
  - multiSecret (string,text[password]) multiple indexed=no
+
+// jcontent#3126: an option with a password field and a text field, both with a default value.
+[cent:passwordOptionHost] > jnt:content, jmix:basicContent, jmix:editorialContent
+ - label (string)
+
+[cemix:passwordOption] mixin
+ extends = cent:passwordOptionHost
+ - optionSecret (string, text[password]) = 'abc' indexed=no
+ - optionPlain (string) = 'abc'

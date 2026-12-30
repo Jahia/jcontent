@@ -542,3 +542,16 @@
  - label (string)
  - secret (string,text[password]) indexed=no
  - multiSecret (string,text[password]) multiple indexed=no
+
+// jcontent#3123: two options carry the same property, and a validator checks its value.
+[cent:sharedCodeHost] > jnt:content, jmix:basicContent, jmix:editorialContent
+ - label (string)
+
+[cemix:sharedCode] mixin
+ - code (string)
+
+[cemix:sharedCodeFirstOption] > cemix:sharedCode mixin
+ extends = cent:sharedCodeHost
+
+[cemix:sharedCodeSecondOption] > cemix:sharedCode mixin
+ extends = cent:sharedCodeHost

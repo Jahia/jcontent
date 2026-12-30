@@ -13,6 +13,7 @@ public class CustomValidators extends JCRNodeValidatorDefinition {
         Map<String, Class> nodeTypeValidatorMap = new java.util.HashMap<>();
         nodeTypeValidatorMap.put("cent:textFieldInitializer", TestNodeValidator.class);
         nodeTypeValidatorMap.put("cent:noDefaultValidator", NoDefaultValidator.class);
+        nodeTypeValidatorMap.put("cemix:sharedCode", SharedCodeValidator.class);
         nodeTypeValidatorMap.put("jnt:file", UploadErrorValidator.class);
         return nodeTypeValidatorMap;
     }

@@ -542,3 +542,6 @@
  - label (string)
  - secret (string,text[password]) indexed=no
  - multiSecret (string,text[password]) multiple indexed=no
+
+// jcontent#3127: its view shows whether the render carries the request attribute ce_preview.
+[cent:cePreviewProbe] > jnt:content, jmix:basicContent
